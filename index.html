@@ -593,12 +593,9 @@
 
  .subject-progress-list {
  margin-top: 14px;
- max-height: 190px;
- overflow-y: auto;
- padding-right: 4px;
  display: flex;
  flex-direction: column;
- gap: 8px;
+ gap: 9px;
  }
 
  .subject-bar-item {
@@ -1544,10 +1541,12 @@
  }
 
  .review-images-grid {
- display: grid;
- grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
- gap: 12px;
- margin-top: 14px;
+ display: flex;
+ flex-direction: column;
+ gap: 8px;
+ margin: 12px auto 0;
+ max-width: 720px;
+ width: 100%;
  }
 
  .review-images-grid:empty {
@@ -1561,12 +1560,12 @@
  overflow: hidden;
  text-align: center;
  position: relative;
+ width: 100%;
  }
 
  .review-img-wrap img {
+ width: 100%;
  max-width: 100%;
- max-height: 440px;
- width: auto;
  height: auto;
  object-fit: contain;
  cursor: zoom-in;
@@ -1576,14 +1575,14 @@
 
  .zoom-hint {
  position: absolute;
- bottom: 8px;
- right: 8px;
- background: rgba(15, 23, 42, 0.72);
+ top: 6px;
+ right: 6px;
+ background: rgba(15, 23, 42, 0.52);
  color: #fff;
- font-size: 11px;
+ font-size: 10px;
  font-weight: 700;
- padding: 3px 8px;
- border-radius: 6px;
+ padding: 2px 7px;
+ border-radius: 999px;
  pointer-events: none;
  }
 
@@ -2188,22 +2187,7 @@
  <!-- 4. SETTINGS VIEW -->
  <section id="view-settings" class="view-container">
  <div class="panel">
- <h2 class="panel-title">ストレージ使用状況</h2>
- <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:13.5px; font-weight:700;">
- <span>データ容量：<strong id="storageSizeText" style="color:var(--accent-text); font-size:17px;">0 KB</strong></span>
- <span id="storageCountDetail" style="color:var(--text-secondary);">カード 0枚 / 画像 0枚</span>
- </div>
- <div class="storage-meter-bar">
- <div class="storage-meter-fill" id="storageMeterFill"></div>
- </div>
- <div style="margin-top:12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
- <button type="button" class="secondary-btn" id="convertAllWebpBtn" style="height:34px; font-size:12.5px;">🗜️ 既存画像をWebP一括軽量化</button>
- <span id="webpConvertStatus" style="font-size:12px; color:var(--text-muted); font-weight:700;"></span>
- </div>
- </div>
-
- <div class="panel">
- <h2 class="panel-title">FSRS-6 記憶スケジュール設定</h2>
+ <h2 class="panel-title">学習スケジュール（FSRS-6）</h2>
  <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
  <span style="font-size:13.5px; font-weight:700; color:var(--text-primary);">目標記憶保持率（Desired Retention）</span>
  <span class="fsrs-ret-badge" id="desiredRetentionValue">90%</span>
@@ -2219,25 +2203,40 @@
  </div>
 
  <div class="panel">
- <h2 class="panel-title">バックアップ・復元</h2>
+ <h2 class="panel-title">データ・バックアップ管理</h2>
+
+ <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:13.5px; font-weight:700;">
+ <span>使用容量：<strong id="storageSizeText" style="color:var(--accent-text); font-size:16px;">0 KB</strong></span>
+ <span id="storageCountDetail" style="color:var(--text-secondary); font-size:12.5px;">カード 0枚 / 画像 0枚</span>
+ </div>
+ <div class="storage-meter-bar">
+ <div class="storage-meter-fill" id="storageMeterFill"></div>
+ </div>
+ <div style="margin-top:10px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+ <button type="button" class="icon-btn" id="convertAllWebpBtn" style="height:34px; font-size:12.5px; padding:0 12px;">
+ <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" style="margin-right:5px;"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+ <span>画像をWebP軽量化</span>
+ </button>
+ <span id="webpConvertStatus" style="font-size:12px; color:var(--text-muted); font-weight:700;"></span>
+ </div>
+
+ <div style="border-top:1px solid var(--border-color); margin:16px 0 14px;"></div>
+
  <div style="display:flex; flex-wrap:wrap; gap:10px;">
  <button type="button" class="primary-btn" id="exportBackupBtn">
  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
- <span>バックアップの作成（JSON保存）</span>
+ <span>バックアップ保存（JSON）</span>
  </button>
  <label class="secondary-btn" for="importBackupInput" style="cursor:pointer;">
  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
- <span>バックアップの読み込み（JSON復元）</span>
+ <span>バックアップ復元（JSON）</span>
  </label>
  <input type="file" id="importBackupInput" accept=".json,application/json" style="display:none;">
  </div>
- </div>
 
- <div class="panel">
- <h2 class="panel-title">表示テーマ・データ管理</h2>
- <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
- <button type="button" class="secondary-btn" id="settingsThemeToggleBtn">ライト / ダークモード切替</button>
- <button type="button" class="danger-btn" id="resetAllDataBtn">全データを初期化</button>
+ <div style="border-top:1px solid var(--border-color); margin:16px 0 12px; padding-top:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+ <span style="font-size:12px; color:var(--text-muted);">すべてのカード・画像を端末から消去します</span>
+ <button type="button" class="danger-btn" id="resetAllDataBtn" style="height:34px; font-size:12.5px; padding:0 12px;">全データを初期化</button>
  </div>
  </div>
  </section>
@@ -6055,9 +6054,7 @@
  document.getElementById('headerThemeBtn').addEventListener('click', function() {
  applyTheme(state.theme === 'dark' ? 'light' : 'dark');
  });
- document.getElementById('settingsThemeToggleBtn').addEventListener('click', function() {
- applyTheme(state.theme === 'dark' ? 'light' : 'dark');
- });
+
 
  document.querySelectorAll('#curveModePillGroup .order-pill-btn').forEach(function(btn) {
  btn.addEventListener('click', function() {

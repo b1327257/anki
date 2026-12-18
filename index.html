@@ -1754,10 +1754,102 @@
  }
 
  .modal-body {
- padding: 18px 20px;
+ padding: 16px 16px;
  overflow-y: auto;
+ overflow-x: hidden;
  -webkit-overflow-scrolling: touch;
  flex: 1;
+ width: 100%;
+ max-width: 100%;
+ }
+ .modal-body * {
+ max-width: 100%;
+ }
+ .modal-grid-2 {
+ display: grid;
+ grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+ gap: 10px;
+ margin-bottom: 14px;
+ }
+ .modal-grid-2 > div {
+ min-width: 0;
+ }
+ .modal-grid-2 .form-input,
+ .modal-grid-2 .form-select {
+ width: 100%;
+ min-width: 0;
+ max-width: 100%;
+ }
+ .curve-svg-box {
+ overflow: hidden;
+ max-width: 100%;
+ }
+ .view-card-section {
+ background: var(--bg-subtle);
+ border: 1px solid var(--border-color);
+ border-radius: var(--radius-lg);
+ padding: 14px 16px;
+ margin-bottom: 12px;
+ }
+ .view-card-section-label {
+ display: inline-flex;
+ align-items: center;
+ font-size: 11.5px;
+ font-weight: 800;
+ padding: 2px 9px;
+ border-radius: 999px;
+ margin-bottom: 10px;
+ background: var(--accent-soft);
+ color: var(--accent-text);
+ }
+ .view-card-section-label.answer {
+ background: var(--success-soft, rgba(22, 163, 74, 0.14));
+ color: var(--success, #15803d);
+ }
+ .rich-toolbar {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 5px;
+ margin-bottom: 6px;
+ align-items: center;
+ max-width: 100%;
+ }
+ .rt-btn {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ height: 27px;
+ padding: 0 8px;
+ border-radius: 7px;
+ border: 1px solid var(--border-color);
+ background: var(--bg-subtle);
+ color: var(--text-primary);
+ font-size: 11.5px;
+ font-weight: 800;
+ cursor: pointer;
+ font-family: inherit;
+ line-height: 1;
+ white-space: nowrap;
+ }
+ .rt-btn:active { opacity: 0.75; }
+ .rt-btn.rt-hl { background: #fef08a; color: #1d1d1f; border-color: #eab308; }
+ .rt-btn.rt-red { color: #dc2626; border-color: rgba(220, 38, 38, 0.35); }
+ .rt-btn.rt-blue { color: #1d4ed8; border-color: rgba(29, 78, 216, 0.35); }
+ .rt-btn.rt-prev { margin-left: auto; background: var(--bg-surface); color: var(--accent-text); border-color: var(--accent); }
+ .rt-btn.rt-prev.active { background: var(--accent); color: #ffffff; }
+ [data-theme="dark"] .rt-btn.rt-hl { background: rgba(250, 204, 21, 0.28); color: #fef9c3; border-color: rgba(250, 204, 21, 0.5); }
+ [data-theme="dark"] .rt-btn.rt-red { color: #f87171; border-color: rgba(248, 113, 113, 0.4); }
+ [data-theme="dark"] .rt-btn.rt-blue { color: #60a5fa; border-color: rgba(96, 165, 250, 0.4); }
+ .rich-preview-box {
+ display: none;
+ min-height: 88px;
+ padding: 11px 13px;
+ border-radius: var(--radius-md, 10px);
+ border: 1.5px solid var(--accent);
+ background: var(--bg-surface);
+ font-size: 15px;
+ line-height: 1.72;
+ word-break: break-word;
  }
 
  .modal-footer {
@@ -1795,19 +1887,28 @@
 
  .lightbox-stage {
  flex: 1;
- overflow: auto;
- -webkit-overflow-scrolling: touch;
+ overflow: hidden;
+ touch-action: none;
+ user-select: none;
+ -webkit-user-select: none;
  display: flex;
  align-items: center;
  justify-content: center;
  padding: 12px;
+ position: relative;
  }
 
  .lightbox-stage img {
  max-width: 100%;
  max-height: 100%;
- transition: transform 0.15s ease;
  transform-origin: center center;
+ will-change: transform;
+ user-select: none;
+ -webkit-user-select: none;
+ -webkit-user-drag: none;
+ }
+ .lightbox-stage img.lb-anim {
+ transition: transform 0.18s ease-out;
  }
 
  /* Settings Storage Meter */
@@ -1876,7 +1977,6 @@
  </div>
  </div>
  <div class="header-actions">
- <button type="button" class="icon-btn" id="backToPortalBtn" title="マイページへ戻る">🏠</button>
  <button type="button" class="icon-btn" id="headerThemeBtn" title="テーマ切替">
  <span id="headerThemeLabel">ダークモード</span>
  </button>
@@ -2059,7 +2159,10 @@
  <div class="panel">
  <h2 class="panel-title">
  <span>登録カード一覧</span>
+ <div style="display:flex; align-items:center; gap:8px;">
+ <button type="button" class="secondary-btn" id="openViewAllBtn" style="height:30px; padding:0 10px; font-size:12px;">📖 連続閲覧</button>
  <span style="font-size:12.5px; color:var(--text-muted);" id="listCountSummary">0件</span>
+ </div>
  </h2>
  <div class="filter-toolbar">
  <input type="search" id="listSearchInput" class="form-input" placeholder="問題・解説を検索...">
@@ -2092,6 +2195,10 @@
  </div>
  <div class="storage-meter-bar">
  <div class="storage-meter-fill" id="storageMeterFill"></div>
+ </div>
+ <div style="margin-top:12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+ <button type="button" class="secondary-btn" id="convertAllWebpBtn" style="height:34px; font-size:12.5px;">🗜️ 既存画像をWebP一括軽量化</button>
+ <span id="webpConvertStatus" style="font-size:12px; color:var(--text-muted); font-weight:700;"></span>
  </div>
  </div>
 
@@ -2250,6 +2357,52 @@
  </div>
 </div>
 
+<!-- CARD VIEW (READ-ONLY / CONTINUOUS VIEWER) MODAL -->
+<div class="modal-backdrop" id="viewCardModal">
+ <div class="modal-card">
+ <div class="modal-header">
+ <span id="viewModalTitle">閲覧</span>
+ <div style="display:flex; gap:8px; align-items:center;">
+ <button type="button" class="secondary-btn" id="viewHeaderEditBtn" style="height:34px; padding:0 12px; font-size:13px;">✏️ 編集</button>
+ <button type="button" class="icon-btn" id="closeViewModalBtn">✕ 閉じる</button>
+ </div>
+ </div>
+ <div class="modal-body" id="viewCardModalBody">
+ <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px;">
+ <span class="tag-chip" id="viewCardTag">未分類</span>
+ <span class="due-chip" id="viewCardDueChip">今日復習</span>
+ <span style="font-size:12px; color:var(--text-muted); font-weight:700;" id="viewCardMetaInfo"></span>
+ </div>
+
+ <div class="curve-svg-box" style="margin-bottom:14px; padding:8px 10px;">
+ <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px; font-size:11.5px; font-weight:800; color:var(--text-secondary); margin-bottom:4px;">
+ <span>📈 このカードの記憶推移（青＝現在軌跡 / 緑点線＝今回◯合格後の回復予測）</span>
+ <span id="viewCardRetentionText" style="color:var(--accent-text);">現在保持率 --%</span>
+ </div>
+ <svg id="viewCardCurveSvg" viewBox="0 0 320 96" width="100%" height="96" style="display:block;"></svg>
+ </div>
+
+ <div class="view-card-section">
+ <div class="view-card-section-label" id="viewFrontBadge">問題</div>
+ <div id="viewOccContainer" style="display:none; margin-bottom:10px;"></div>
+ <div class="review-text-content srs-rich" id="viewFrontText"></div>
+ <div class="review-images-grid" id="viewFrontImages"></div>
+ </div>
+
+ <div class="view-card-section" id="viewBackSection" style="margin-bottom:0;">
+ <div class="view-card-section-label answer">解答・解説</div>
+ <div class="review-text-content srs-rich" id="viewBackText"></div>
+ <div class="review-images-grid" id="viewBackImages"></div>
+ </div>
+ </div>
+ <div class="modal-footer" style="justify-content:space-between;">
+ <button type="button" class="icon-btn" id="viewPrevBtn">◀ 前へ</button>
+ <button type="button" class="secondary-btn" id="viewToggleAnsBtn" style="height:36px; padding:0 12px; font-size:13px;">🙈 解答を隠す</button>
+ <button type="button" class="icon-btn" id="viewNextBtn">次へ ▶</button>
+ </div>
+ </div>
+</div>
+
 <!-- CARD EDIT & DETAIL MODAL -->
 <div class="modal-backdrop" id="editCardModal">
  <div class="modal-card">
@@ -2258,7 +2411,7 @@
  <button type="button" class="icon-btn" id="closeEditModalBtn">✕ 閉じる</button>
  </div>
  <div class="modal-body">
- <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+ <div class="modal-grid-2">
  <div>
  <label class="form-label" for="editTagSelect">科目タグ</label>
  <select id="editTagSelect" class="form-select"></select>
@@ -2277,11 +2430,11 @@
  </div>
 
  <div class="curve-svg-box" style="margin-bottom:14px; padding:8px 10px;">
- <div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px; font-weight:800; color:var(--text-secondary); margin-bottom:4px;">
+ <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px; font-size:11.5px; font-weight:800; color:var(--text-secondary); margin-bottom:4px;">
  <span>📈 このカードの記憶推移（青＝現在軌跡 / 緑点線＝今回◯合格後の回復予測）</span>
  <span id="editCardRetentionText" style="color:var(--accent-text);">現在保持率 --%</span>
  </div>
- <svg id="editCardCurveSvg" viewBox="0 0 320 96" width="100%" height="96" style="display:block; overflow:visible;"></svg>
+ <svg id="editCardCurveSvg" viewBox="0 0 320 96" width="100%" height="96" style="display:block;"></svg>
  </div>
 
  <div id="editOccPreviewWrap" style="display:none; margin-bottom:14px;">
@@ -2290,7 +2443,7 @@
  </div>
 
  <div class="form-group">
- <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+ <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
  <label class="form-label" for="editFrontText" style="margin:0;">表面（問題）</label>
  <div style="display:flex; gap:6px;" id="editFrontMediaBtns">
  <button type="button" class="icon-btn" id="editFrontPasteBtn" style="height:30px; font-size:12px;">📋 スクショ貼付</button>
@@ -2298,12 +2451,14 @@
  <input type="file" id="editFrontImgInput" accept="image/*" multiple style="display:none;">
  </div>
  </div>
+ <div id="editFrontToolbarSlot"></div>
  <textarea id="editFrontText" class="form-textarea" style="min-height:88px;" placeholder="問題文を入力（画像ペースト可）"></textarea>
+ <div id="editFrontPreview" class="rich-preview-box srs-rich"></div>
  <div class="thumb-strip" id="editFrontThumbStrip" style="margin-top:8px;"></div>
  </div>
 
  <div class="form-group" style="margin-top:16px; margin-bottom:0;">
- <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+ <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
  <label class="form-label" for="editBackText" style="margin:0;">裏面（解答・解説）</label>
  <div style="display:flex; gap:6px;" id="editBackMediaBtns">
  <button type="button" class="icon-btn" id="editBackPasteBtn" style="height:30px; font-size:12px;">📋 スクショ貼付</button>
@@ -2311,7 +2466,9 @@
  <input type="file" id="editBackImgInput" accept="image/*" multiple style="display:none;">
  </div>
  </div>
+ <div id="editBackToolbarSlot"></div>
  <textarea id="editBackText" class="form-textarea" style="min-height:88px;" placeholder="解答・解説を入力（画像ペースト可）"></textarea>
+ <div id="editBackPreview" class="rich-preview-box srs-rich"></div>
  <div class="thumb-strip" id="editBackThumbStrip" style="margin-top:8px;"></div>
  </div>
  </div>
@@ -2360,9 +2517,9 @@
 <!-- FULLSCREEN IMAGE ZOOM LIGHTBOX -->
 <div class="lightbox-backdrop" id="lightboxModal">
  <div class="lightbox-topbar">
- <span style="font-size:13.5px; font-weight:700;">画像プレビュー</span>
- <div style="display:flex; gap:10px;">
- <button type="button" class="icon-btn" id="lightboxZoomToggleBtn" style="background:#334155; color:#fff; border:none;">拡大 / 等倍</button>
+ <span id="lightboxZoomInfo" style="font-size:13px; font-weight:700;">ピンチで拡大縮小（100%）</span>
+ <div style="display:flex; gap:8px;">
+ <button type="button" class="icon-btn" id="lightboxZoomToggleBtn" style="background:#334155; color:#fff; border:none;">等倍リセット</button>
  <button type="button" class="icon-btn" id="closeLightboxBtn" style="background:#dc2626; color:#fff; border:none;">✕ 閉じる</button>
  </div>
  </div>
@@ -2940,6 +3097,85 @@
  .trim();
  }
 
+ function applyRichFormatToTextarea(ta, mode, prefix, suffix) {
+ if (!ta) return;
+ var start = ta.selectionStart || 0;
+ var end = ta.selectionEnd || 0;
+ var val = ta.value || '';
+ if (mode === 'line') {
+ var lineStart = val.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+ var newVal = val.slice(0, lineStart) + prefix + val.slice(lineStart);
+ ta.value = newVal;
+ var newPos = start + prefix.length;
+ ta.focus();
+ ta.setSelectionRange(newPos, end + prefix.length);
+ } else {
+ var sel = val.slice(start, end);
+ var inserted = prefix + sel + suffix;
+ ta.value = val.slice(0, start) + inserted + val.slice(end);
+ ta.focus();
+ if (sel.length > 0) {
+ ta.setSelectionRange(start + prefix.length, start + prefix.length + sel.length);
+ } else {
+ var mid = start + prefix.length;
+ ta.setSelectionRange(mid, mid);
+ }
+ }
+ ta.dispatchEvent(new Event('input', { bubbles: true }));
+ }
+
+ function buildRichToolbarElement(ta, previewEl) {
+ var bar = document.createElement('div');
+ bar.className = 'rich-toolbar';
+ var btns = [
+ { label: '見出し', cls: '', mode: 'line', pre: '## ', suf: '' },
+ { label: '・箇条書', cls: '', mode: 'line', pre: '- ', suf: '' },
+ { label: '太字', cls: '', mode: 'wrap', pre: '**', suf: '**' },
+ { label: '黄マーカー', cls: 'rt-hl', mode: 'wrap', pre: '==', suf: '==' },
+ { label: '赤字', cls: 'rt-red', mode: 'wrap', pre: '!!', suf: '!!' },
+ { label: '青字', cls: 'rt-blue', mode: 'wrap', pre: '@@', suf: '@@' }
+ ];
+ btns.forEach(function(b) {
+ var btn = document.createElement('button');
+ btn.type = 'button';
+ btn.className = 'rt-btn' + (b.cls ? ' ' + b.cls : '');
+ btn.textContent = b.label;
+ btn.addEventListener('click', function() {
+ if (previewEl && previewEl.style.display === 'block') {
+ previewEl.style.display = 'none';
+ ta.style.display = '';
+ var pBtn = bar.querySelector('.rt-prev');
+ if (pBtn) { pBtn.classList.remove('active'); pBtn.textContent = '👁 プレビュー'; }
+ }
+ applyRichFormatToTextarea(ta, b.mode, b.pre, b.suf);
+ });
+ bar.appendChild(btn);
+ });
+ if (previewEl) {
+ var prevBtn = document.createElement('button');
+ prevBtn.type = 'button';
+ prevBtn.className = 'rt-btn rt-prev';
+ prevBtn.textContent = '👁 プレビュー';
+ prevBtn.addEventListener('click', function() {
+ var showing = previewEl.style.display === 'block';
+ if (showing) {
+ previewEl.style.display = 'none';
+ ta.style.display = '';
+ prevBtn.classList.remove('active');
+ prevBtn.textContent = '👁 プレビュー';
+ } else {
+ previewEl.innerHTML = ta.value ? renderRichHtml(ta.value) : '<span style="color:var(--text-muted); font-size:13px;">（テキスト未入力）</span>';
+ ta.style.display = 'none';
+ previewEl.style.display = 'block';
+ prevBtn.classList.add('active');
+ prevBtn.textContent = '✏️ 編集に戻る';
+ }
+ });
+ bar.appendChild(prevBtn);
+ }
+ return bar;
+ }
+
  function compressImageFile(file) {
  return new Promise(function(resolve, reject) {
  var reader = new FileReader();
@@ -3013,6 +3249,11 @@
  selectedRegTag: '',
  regDrafts: [createEmptyDraft()],
  activeDraftIndex: 0,
+ viewingCardId: null,
+ viewList: [],
+ viewIndex: 0,
+ viewShowAns: true,
+ lastFilteredIds: [],
  editingCardId: null,
  editFrontImages: [],
  editBackImages: [],
@@ -3028,15 +3269,32 @@
  /* =========================================================
  * 7. UIヘルパー（トースト・確認モーダル・画像拡大）
  * ========================================================= */
- function showToast(message) {
+ function showToast(message, actionLabel, onAction) {
  var container = document.getElementById('toastContainer');
  var toast = document.createElement('div');
  toast.className = 'toast';
- toast.textContent = message;
+ toast.style.display = 'flex';
+ toast.style.alignItems = 'center';
+ toast.style.gap = '10px';
+ var span = document.createElement('span');
+ span.textContent = message;
+ toast.appendChild(span);
+ if (actionLabel && typeof onAction === 'function') {
+ toast.style.pointerEvents = 'auto';
+ var btn = document.createElement('button');
+ btn.type = 'button';
+ btn.textContent = actionLabel;
+ btn.style.cssText = 'background:rgba(255,255,255,0.22); color:#fff; border:1px solid rgba(255,255,255,0.5); border-radius:6px; padding:3px 9px; font-size:12px; font-weight:800; cursor:pointer; font-family:inherit;';
+ btn.addEventListener('click', function() {
+ if (toast.parentNode) toast.parentNode.removeChild(toast);
+ onAction();
+ });
+ toast.appendChild(btn);
+ }
  container.appendChild(toast);
  setTimeout(function() {
  if (toast.parentNode) toast.parentNode.removeChild(toast);
- }, 2600);
+ }, actionLabel ? 7500 : 2600);
  }
 
  function openConfirmModal(title, message, buttons) {
@@ -3063,18 +3321,183 @@
  }
 
  var isLightboxZoomed = false;
+ var lbState = { scale: 1, tx: 0, ty: 0, dragging: false, pinching: false, moved: false, startX: 0, startY: 0, startTx: 0, startTy: 0, startDist: 0, startScale: 1, lastTap: 0 };
+
+ function clampLightboxPan() {
+ var stage = document.getElementById('lightboxStage');
+ var img = document.getElementById('lightboxImg');
+ if (!stage || !img || lbState.scale <= 1.01) {
+ lbState.tx = 0;
+ lbState.ty = 0;
+ return;
+ }
+ var bw = img.offsetWidth || stage.clientWidth || 300;
+ var bh = img.offsetHeight || stage.clientHeight || 300;
+ var maxX = Math.max(0, (bw * lbState.scale - stage.clientWidth) / 2 + 40);
+ var maxY = Math.max(0, (bh * lbState.scale - stage.clientHeight) / 2 + 40);
+ lbState.tx = clampVal(lbState.tx, -maxX, maxX);
+ lbState.ty = clampVal(lbState.ty, -maxY, maxY);
+ }
+
+ function applyLightboxTransform(animate) {
+ var img = document.getElementById('lightboxImg');
+ if (!img) return;
+ if (animate) img.classList.add('lb-anim');
+ else img.classList.remove('lb-anim');
+ clampLightboxPan();
+ img.style.transform = 'translate3d(' + lbState.tx.toFixed(1) + 'px,' + lbState.ty.toFixed(1) + 'px,0) scale(' + lbState.scale.toFixed(3) + ')';
+ var pct = Math.round(lbState.scale * 100);
+ var infoEl = document.getElementById('lightboxZoomInfo');
+ if (infoEl) infoEl.textContent = 'ピンチで拡大縮小（' + pct + '%）';
+ var zBtn = document.getElementById('lightboxZoomToggleBtn');
+ if (zBtn) zBtn.textContent = lbState.scale > 1.05 ? '等倍リセット' : '2倍拡大';
+ }
+
  function openLightbox(src) {
  var img = document.getElementById('lightboxImg');
  img.src = src;
- isLightboxZoomed = false;
- img.style.transform = 'scale(1)';
+ lbState.scale = 1;
+ lbState.tx = 0;
+ lbState.ty = 0;
+ lbState.dragging = false;
+ lbState.pinching = false;
+ lbState.moved = false;
+ applyLightboxTransform(false);
  document.getElementById('lightboxModal').classList.add('active');
  }
 
  function toggleLightboxZoom() {
- var img = document.getElementById('lightboxImg');
- isLightboxZoomed = !isLightboxZoomed;
- img.style.transform = isLightboxZoomed ? 'scale(1.85)' : 'scale(1)';
+ if (lbState.scale > 1.05) {
+ lbState.scale = 1;
+ lbState.tx = 0;
+ lbState.ty = 0;
+ } else {
+ lbState.scale = 2.0;
+ lbState.tx = 0;
+ lbState.ty = 0;
+ }
+ applyLightboxTransform(true);
+ }
+
+ function initLightboxGestures() {
+ var stage = document.getElementById('lightboxStage');
+ if (!stage) return;
+
+ function touchDist(t1, t2) {
+ var dx = t1.clientX - t2.clientX;
+ var dy = t1.clientY - t2.clientY;
+ return Math.sqrt(dx * dx + dy * dy);
+ }
+
+ stage.addEventListener('touchstart', function(e) {
+ if (e.touches.length === 2) {
+ e.preventDefault();
+ lbState.pinching = true;
+ lbState.dragging = false;
+ lbState.moved = true;
+ lbState.startDist = touchDist(e.touches[0], e.touches[1]) || 1;
+ lbState.startScale = lbState.scale;
+ lbState.startX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+ lbState.startY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+ lbState.startTx = lbState.tx;
+ lbState.startTy = lbState.ty;
+ } else if (e.touches.length === 1) {
+ lbState.pinching = false;
+ lbState.dragging = true;
+ lbState.moved = false;
+ lbState.startX = e.touches[0].clientX;
+ lbState.startY = e.touches[0].clientY;
+ lbState.startTx = lbState.tx;
+ lbState.startTy = lbState.ty;
+ }
+ }, { passive: false });
+
+ stage.addEventListener('touchmove', function(e) {
+ if (lbState.pinching && e.touches.length === 2) {
+ e.preventDefault();
+ var dist = touchDist(e.touches[0], e.touches[1]);
+ var nextScale = clampVal(lbState.startScale * (dist / lbState.startDist), 1.0, 5.0);
+ var midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+ var midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+ var ratio = nextScale / lbState.startScale;
+ var rect = stage.getBoundingClientRect();
+ var cx = rect.left + rect.width / 2;
+ var cy = rect.top + rect.height / 2;
+ lbState.scale = nextScale;
+ lbState.tx = lbState.startTx * ratio + (midX - lbState.startX) + (cx - lbState.startX) * (ratio - 1);
+ lbState.ty = lbState.startTy * ratio + (midY - lbState.startY) + (cy - lbState.startY) * (ratio - 1);
+ applyLightboxTransform(false);
+ } else if (lbState.dragging && e.touches.length === 1 && lbState.scale > 1.01) {
+ e.preventDefault();
+ var dx = e.touches[0].clientX - lbState.startX;
+ var dy = e.touches[0].clientY - lbState.startY;
+ if (Math.abs(dx) > 4 || Math.abs(dy) > 4) lbState.moved = true;
+ lbState.tx = lbState.startTx + dx;
+ lbState.ty = lbState.startTy + dy;
+ applyLightboxTransform(false);
+ }
+ }, { passive: false });
+
+ stage.addEventListener('touchend', function(e) {
+ if (e.touches.length === 0) {
+ if (!lbState.moved && !lbState.pinching) {
+ var now = Date.now();
+ if (now - lbState.lastTap < 300) {
+ lbState.lastTap = 0;
+ toggleLightboxZoom();
+ } else {
+ lbState.lastTap = now;
+ }
+ }
+ if (lbState.scale <= 1.02) {
+ lbState.scale = 1;
+ lbState.tx = 0;
+ lbState.ty = 0;
+ applyLightboxTransform(true);
+ }
+ lbState.dragging = false;
+ lbState.pinching = false;
+ } else if (e.touches.length === 1) {
+ lbState.pinching = false;
+ lbState.dragging = true;
+ lbState.startX = e.touches[0].clientX;
+ lbState.startY = e.touches[0].clientY;
+ lbState.startTx = lbState.tx;
+ lbState.startTy = lbState.ty;
+ }
+ });
+
+ // PC mouse wheel zoom & drag pan
+ stage.addEventListener('wheel', function(e) {
+ e.preventDefault();
+ var delta = e.deltaY < 0 ? 1.15 : 0.87;
+ lbState.scale = clampVal(lbState.scale * delta, 1.0, 5.0);
+ if (lbState.scale <= 1.02) { lbState.scale = 1; lbState.tx = 0; lbState.ty = 0; }
+ applyLightboxTransform(false);
+ }, { passive: false });
+
+ stage.addEventListener('mousedown', function(e) {
+ if (lbState.scale <= 1.01) return;
+ e.preventDefault();
+ lbState.dragging = true;
+ lbState.moved = false;
+ lbState.startX = e.clientX;
+ lbState.startY = e.clientY;
+ lbState.startTx = lbState.tx;
+ lbState.startTy = lbState.ty;
+ });
+ window.addEventListener('mousemove', function(e) {
+ if (!lbState.dragging) return;
+ var dx = e.clientX - lbState.startX;
+ var dy = e.clientY - lbState.startY;
+ if (Math.abs(dx) > 3 || Math.abs(dy) > 3) lbState.moved = true;
+ lbState.tx = lbState.startTx + dx;
+ lbState.ty = lbState.startTy + dy;
+ applyLightboxTransform(false);
+ });
+ window.addEventListener('mouseup', function() {
+ lbState.dragging = false;
+ });
  }
 
  function escapeHtml(str) {
@@ -4393,8 +4816,13 @@
 
  refreshThisSide();
 
+ var regPreview = document.createElement('div');
+ regPreview.className = 'rich-preview-box srs-rich';
+ var regToolbar = buildRichToolbarElement(ta, regPreview);
  block.appendChild(header);
+ block.appendChild(regToolbar);
  block.appendChild(ta);
+ block.appendChild(regPreview);
  block.appendChild(actionBar);
  block.appendChild(thumbStrip);
  return block;
@@ -4877,6 +5305,9 @@
  return 0;
  });
 
+ state.lastFilteredIds = filtered.map(function(x) { return x.id; });
+ var viewAllBtn = document.getElementById('openViewAllBtn');
+ if (viewAllBtn) viewAllBtn.style.display = filtered.length > 0 ? 'inline-flex' : 'none';
  document.getElementById('listCountSummary').textContent =
  filtered.length + '件 / 全 ' + state.cards.length + '件';
 
@@ -4935,13 +5366,167 @@
  '<div class="card-item-meta">間隔: ' + (card.interval || 0) + '日 ｜ 反復: ' + (card.repetition || 0) + '回 ｜ D: ' + Number(card.difficulty || efToFsrsD(card.efactor || 2.5)).toFixed(1) + '</div>' +
  '</div>' +
  '</div>' +
- '<div style="color:var(--text-muted); font-size:13px; font-weight:700; flex-shrink:0;">編集 ›</div>';
+ '<div style="color:var(--text-muted); font-size:13px; font-weight:700; flex-shrink:0;">閲覧 ›</div>';
 
  item.addEventListener('click', function() {
- openEditCardModal(card.id);
+ openViewCardModal(card.id);
  });
  container.appendChild(item);
  });
+ }
+
+ function openViewCardModal(cardId, customIds) {
+ var ids = (Array.isArray(customIds) && customIds.length > 0)
+ ? customIds.slice()
+ : (state.lastFilteredIds && state.lastFilteredIds.length > 0 ? state.lastFilteredIds.slice() : state.cards.map(function(x) { return x.id; }));
+ if (ids.indexOf(cardId) < 0 && cardId) ids.unshift(cardId);
+ state.viewList = ids;
+ var idx = ids.indexOf(cardId);
+ state.viewIndex = idx >= 0 ? idx : 0;
+ state.viewShowAns = true;
+ renderViewCardModal(true);
+ document.getElementById('viewCardModal').classList.add('active');
+ }
+
+ function openViewAllCards() {
+ var ids = (state.lastFilteredIds && state.lastFilteredIds.length > 0)
+ ? state.lastFilteredIds.slice()
+ : state.cards.map(function(x) { return x.id; });
+ if (ids.length === 0) {
+ showToast('登録されたカードがありません');
+ return;
+ }
+ openViewCardModal(ids[0], ids);
+ }
+
+ function stepViewCard(delta) {
+ var n = state.viewList.length;
+ if (n === 0) return;
+ state.viewIndex = (state.viewIndex + delta + n) % n;
+ renderViewCardModal(true);
+ }
+
+ function toggleViewAnswer() {
+ state.viewShowAns = !state.viewShowAns;
+ renderViewCardModal(false);
+ }
+
+ function renderViewCardModal(resetScroll) {
+ state.viewList = state.viewList.filter(function(id) {
+ return state.cards.some(function(c) { return c.id === id; });
+ });
+ if (state.viewList.length === 0) {
+ closeViewModal();
+ return;
+ }
+ if (state.viewIndex >= state.viewList.length) state.viewIndex = state.viewList.length - 1;
+ var card = state.cards.find(function(c) { return c.id === state.viewList[state.viewIndex]; });
+ if (!card) {
+ closeViewModal();
+ return;
+ }
+ ensureFsrsParams(card);
+ state.viewingCardId = card.id;
+
+ var tot = state.viewList.length;
+ document.getElementById('viewModalTitle').textContent = '閲覧 ' + (state.viewIndex + 1) + ' / ' + tot;
+ document.getElementById('viewPrevBtn').disabled = (tot <= 1);
+ document.getElementById('viewNextBtn').disabled = (tot <= 1);
+ var ansBtn = document.getElementById('viewToggleAnsBtn');
+ ansBtn.textContent = state.viewShowAns ? '🙈 解答を隠す' : '👁 解答を見る';
+
+ var todayStr = getLocalDateString();
+ var diff = diffDaysBetween(card.nextReviewDate, todayStr);
+ var dueChipClass = 'future';
+ var dueChipLabel = '次回: ' + card.nextReviewDate;
+ if (diff < 0) {
+ dueChipClass = 'overdue';
+ dueChipLabel = '期限超過 (' + Math.abs(diff) + '日)';
+ } else if (diff === 0) {
+ dueChipClass = 'today';
+ dueChipLabel = '今日復習';
+ } else if ((card.interval || 0) > 21) {
+ dueChipClass = 'mastered';
+ dueChipLabel = '長期定着 (' + card.nextReviewDate + ')';
+ }
+
+ document.getElementById('viewCardTag').textContent = card.tag || UNTAGGED_LABEL;
+ var dueChip = document.getElementById('viewCardDueChip');
+ dueChip.className = 'due-chip ' + dueChipClass;
+ dueChip.textContent = dueChipLabel;
+
+ var occInfo = card.occlusion ? (' ｜ マスク #' + (card.occlusion.target + 1) + '/' + card.occlusion.rects.length) : '';
+ document.getElementById('viewCardMetaInfo').textContent =
+ '間隔: ' + (card.interval || 0) + '日 ｜ 反復: ' + (card.repetition || 0) + '回 ｜ S: ' + Number(card.stability || 0).toFixed(1) + '日 ｜ D: ' + Number(card.difficulty || 5).toFixed(1) + occInfo;
+
+ drawCardTrajectoryMiniCurve(card, 'viewCardCurveSvg', 'viewCardRetentionText');
+
+ document.getElementById('viewFrontBadge').textContent = card.occlusion
+ ? (state.viewShowAns ? '画像マスク（解答表示）' : '画像マスク（問題）')
+ : '問題';
+ var occEl = document.getElementById('viewOccContainer');
+ var frontImgsEl = document.getElementById('viewFrontImages');
+ frontImgsEl.innerHTML = '';
+
+ if (card.occlusion) {
+ occEl.style.display = 'block';
+ occEl.innerHTML = buildOcclusionStageHtml(card.occlusion, state.viewShowAns, state.viewShowAns, false);
+ } else {
+ occEl.style.display = 'none';
+ occEl.innerHTML = '';
+ (card.frontImages || []).forEach(function(src) {
+ var resolvedSrc = resolveMediaSrc(src);
+ if (!resolvedSrc) return;
+ var wrap = document.createElement('div');
+ wrap.className = 'review-img-wrap';
+ var img = document.createElement('img');
+ img.src = resolvedSrc;
+ img.alt = '問題画像';
+ img.addEventListener('click', function() { openLightbox(resolvedSrc); });
+ var hint = document.createElement('span');
+ hint.className = 'zoom-hint';
+ hint.textContent = 'タップで拡大';
+ wrap.appendChild(img);
+ wrap.appendChild(hint);
+ frontImgsEl.appendChild(wrap);
+ });
+ }
+
+ var frontTextEl = document.getElementById('viewFrontText');
+ frontTextEl.innerHTML = card.frontText ? renderRichHtml(card.frontText) : '';
+ frontTextEl.style.display = card.frontText ? 'block' : 'none';
+
+ var backSec = document.getElementById('viewBackSection');
+ backSec.style.display = state.viewShowAns ? 'block' : 'none';
+ var backTextEl = document.getElementById('viewBackText');
+ backTextEl.innerHTML = card.backText ? renderRichHtml(card.backText) : '<span style="color:var(--text-muted); font-size:13.5px;">（解説テキストなし）</span>';
+
+ var backImgsEl = document.getElementById('viewBackImages');
+ backImgsEl.innerHTML = '';
+ (card.backImages || []).forEach(function(src) {
+ var resolvedSrc = resolveMediaSrc(src);
+ if (!resolvedSrc) return;
+ var wrap = document.createElement('div');
+ wrap.className = 'review-img-wrap';
+ var img = document.createElement('img');
+ img.src = resolvedSrc;
+ img.alt = '解説画像';
+ img.addEventListener('click', function() { openLightbox(resolvedSrc); });
+ var hint = document.createElement('span');
+ hint.className = 'zoom-hint';
+ hint.textContent = 'タップで拡大';
+ wrap.appendChild(img);
+ wrap.appendChild(hint);
+ backImgsEl.appendChild(wrap);
+ });
+
+ if (resetScroll) {
+ document.getElementById('viewCardModalBody').scrollTop = 0;
+ }
+ }
+
+ function closeViewModal() {
+ document.getElementById('viewCardModal').classList.remove('active');
  }
 
  function openEditCardModal(cardId) {
@@ -4959,8 +5544,20 @@
 
  document.getElementById('editTagSelect').value = cardTag;
  document.getElementById('editNextDateInput').value = card.nextReviewDate;
- document.getElementById('editFrontText').value = card.frontText || '';
- document.getElementById('editBackText').value = card.backText || '';
+ var efTa = document.getElementById('editFrontText');
+ var ebTa = document.getElementById('editBackText');
+ var efPrev = document.getElementById('editFrontPreview');
+ var ebPrev = document.getElementById('editBackPreview');
+ efTa.value = card.frontText || '';
+ ebTa.value = card.backText || '';
+ efTa.style.display = '';
+ ebTa.style.display = '';
+ if (efPrev) efPrev.style.display = 'none';
+ if (ebPrev) ebPrev.style.display = 'none';
+ document.querySelectorAll('#editCardModal .rt-prev').forEach(function(pb) {
+ pb.classList.remove('active');
+ pb.textContent = '👁 プレビュー';
+ });
  document.getElementById('editSm2InfoText').textContent =
  '間隔: ' + (card.interval || 0) + '日 / 反復: ' + (card.repetition || 0) + '回 / EF: ' + Number(card.efactor || 2.5).toFixed(2);
 
@@ -5230,6 +5827,116 @@
  var pct = Math.round(getDesiredRetention() * 100);
  if (slider) slider.value = String(pct);
  if (badge) badge.textContent = pct + '%';
+ }
+
+ function convertDataUrlToWebp(dataUrl) {
+ return new Promise(function(resolve) {
+ if (!dataUrl || typeof dataUrl !== 'string' || dataUrl.indexOf('data:image/') !== 0 || dataUrl.indexOf('data:image/webp') === 0) {
+ resolve(null);
+ return;
+ }
+ var img = new Image();
+ img.onload = function() {
+ try {
+ var w = img.width, h = img.height;
+ if (w > IMG_MAX_DIM || h > IMG_MAX_DIM) {
+ if (w >= h) { h = Math.round((h * IMG_MAX_DIM) / w); w = IMG_MAX_DIM; }
+ else { w = Math.round((w * IMG_MAX_DIM) / h); h = IMG_MAX_DIM; }
+ }
+ var c = document.createElement('canvas');
+ c.width = w; c.height = h;
+ var ctx = c.getContext('2d');
+ ctx.imageSmoothingEnabled = true;
+ ctx.imageSmoothingQuality = 'high';
+ ctx.fillStyle = '#ffffff';
+ ctx.fillRect(0, 0, w, h);
+ ctx.drawImage(img, 0, 0, w, h);
+ var out = c.toDataURL('image/webp', IMG_QUALITY);
+ if (out && out.indexOf('data:image/webp') === 0 && out.length < dataUrl.length) {
+ resolve(out);
+ } else {
+ resolve(null);
+ }
+ } catch (e) { resolve(null); }
+ };
+ img.onerror = function() { resolve(null); };
+ img.src = dataUrl;
+ });
+ }
+
+ function convertAllImagesToWebp() {
+ if (getBestImageMime() !== 'image/webp') {
+ showToast('このブラウザはWebP変換に対応していません');
+ return;
+ }
+ var btn = document.getElementById('convertAllWebpBtn');
+ var statusEl = document.getElementById('webpConvertStatus');
+ if (btn && btn.disabled) return;
+ if (btn) btn.disabled = true;
+
+ var tasks = [];
+ Object.keys(state.media).forEach(function(mid) {
+ var v = state.media[mid];
+ if (typeof v === 'string' && v.indexOf('data:image/') === 0 && v.indexOf('data:image/webp') !== 0) {
+ tasks.push({ kind: 'media', mid: mid, src: v });
+ }
+ });
+ state.cards.forEach(function(c) {
+ ['frontImages', 'backImages'].forEach(function(side) {
+ (c[side] || []).forEach(function(im, idx) {
+ if (typeof im === 'string' && im.indexOf('data:image/') === 0 && im.indexOf('data:image/webp') !== 0) {
+ tasks.push({ kind: 'card', card: c, side: side, idx: idx, src: im });
+ }
+ });
+ });
+ });
+
+ if (tasks.length === 0) {
+ if (btn) btn.disabled = false;
+ if (statusEl) statusEl.textContent = '';
+ showToast('すべての画像はすでにWebP最適化済みです');
+ return;
+ }
+
+ var beforeLen = 0, afterLen = 0, converted = 0;
+ var touchedCards = [];
+ var idx = 0;
+ function nextTask() {
+ if (idx >= tasks.length) {
+ var saves = touchedCards.map(function(c) { return dbPutCard(c); });
+ Promise.all(saves).then(function() {
+ if (btn) btn.disabled = false;
+ if (statusEl) statusEl.textContent = '';
+ renderAllViews();
+ if (converted > 0) {
+ var bKb = Math.round(beforeLen * 3 / 4 / 1024);
+ var aKb = Math.round(afterLen * 3 / 4 / 1024);
+ var pct = bKb > 0 ? Math.max(0, Math.round((1 - aKb / bKb) * 100)) : 0;
+ showToast(converted + '枚をWebP軽量化しました（' + bKb + 'KB → ' + aKb + 'KB / ' + pct + '%削減）');
+ } else {
+ showToast('これ以上軽量化できる画像はありませんでした');
+ }
+ });
+ return;
+ }
+ var t = tasks[idx++];
+ if (statusEl) statusEl.textContent = '変換中 ' + idx + ' / ' + tasks.length + '...';
+ convertDataUrlToWebp(t.src).then(function(webpUrl) {
+ if (webpUrl) {
+ beforeLen += t.src.length;
+ afterLen += webpUrl.length;
+ converted++;
+ if (t.kind === 'media') {
+ state.media[t.mid] = webpUrl;
+ return dbPutMedia(t.mid, webpUrl);
+ } else {
+ t.card[t.side][t.idx] = webpUrl;
+ if (touchedCards.indexOf(t.card) < 0) touchedCards.push(t.card);
+ }
+ }
+ }).then(nextTask);
+ }
+ nextTask();
  }
 
  function applyTheme(theme) {
@@ -5582,6 +6289,8 @@
  className: 'danger-btn',
  onClick: function() {
  var target = state.cards.find(function(c) { return c.id === cardId; });
+ var backupCard = target ? JSON.parse(JSON.stringify(target)) : null;
+ var deletedMedia = {};
  dbDeleteCard(cardId).then(function() {
  state.cards = state.cards.filter(function(c) { return c.id !== cardId; });
  if (target) {
@@ -5598,6 +6307,7 @@
  return false;
  });
  if (!stillUsed && state.media[mid]) {
+ deletedMedia[mid] = state.media[mid];
  delete state.media[mid];
  delPromises.push(dbDeleteMedia(mid));
  }
@@ -5607,7 +6317,22 @@
  }).then(function() {
  closeEditModal();
  renderAllViews();
+ if (backupCard) {
+ showToast('カードを削除しました', '元に戻す', function() {
+ var restores = [dbPutCard(backupCard)];
+ Object.keys(deletedMedia).forEach(function(mid) {
+ state.media[mid] = deletedMedia[mid];
+ restores.push(dbPutMedia(mid, deletedMedia[mid]));
+ });
+ state.cards.push(backupCard);
+ Promise.all(restores).then(function() {
+ renderAllViews();
+ showToast('削除したカードを復元しました');
+ });
+ });
+ } else {
  showToast('カードを削除しました');
+ }
  });
  }
  }
@@ -5672,9 +6397,23 @@
  document.getElementById('lightboxModal').classList.remove('active');
  });
  document.getElementById('lightboxZoomToggleBtn').addEventListener('click', toggleLightboxZoom);
- document.getElementById('lightboxImg').addEventListener('click', toggleLightboxZoom);
- document.getElementById('backToPortalBtn').addEventListener('click', function() {
- window.location.href = './index.html';
+ document.getElementById('lightboxImg').addEventListener('dblclick', toggleLightboxZoom);
+ initLightboxGestures();
+ var efSlot = document.getElementById('editFrontToolbarSlot');
+ if (efSlot) efSlot.appendChild(buildRichToolbarElement(document.getElementById('editFrontText'), document.getElementById('editFrontPreview')));
+ var ebSlot = document.getElementById('editBackToolbarSlot');
+ if (ebSlot) ebSlot.appendChild(buildRichToolbarElement(document.getElementById('editBackText'), document.getElementById('editBackPreview')));
+
+ document.getElementById('openViewAllBtn').addEventListener('click', openViewAllCards);
+ document.getElementById('convertAllWebpBtn').addEventListener('click', convertAllImagesToWebp);
+ document.getElementById('closeViewModalBtn').addEventListener('click', closeViewModal);
+ document.getElementById('viewPrevBtn').addEventListener('click', function() { stepViewCard(-1); });
+ document.getElementById('viewNextBtn').addEventListener('click', function() { stepViewCard(1); });
+ document.getElementById('viewToggleAnsBtn').addEventListener('click', toggleViewAnswer);
+ document.getElementById('viewHeaderEditBtn').addEventListener('click', function() {
+ var cid = state.viewingCardId;
+ closeViewModal();
+ if (cid) openEditCardModal(cid);
  });
 
  document.querySelectorAll('.modal-backdrop').forEach(function(backdrop) {
@@ -5683,7 +6422,7 @@
  });
  });
  document.getElementById('lightboxStage').addEventListener('click', function(e) {
- if (e.target.id === 'lightboxStage') {
+ if (e.target.id === 'lightboxStage' && !lbState.moved && lbState.scale <= 1.02) {
  document.getElementById('lightboxModal').classList.remove('active');
  }
  });
@@ -5695,7 +6434,13 @@
  }
  var activeModal = document.querySelector('.modal-backdrop.active');
  if (activeModal) {
- if (e.key === 'Escape') activeModal.classList.remove('active');
+ if (e.key === 'Escape') {
+ activeModal.classList.remove('active');
+ } else if (activeModal.id === 'viewCardModal') {
+ if (e.key === 'ArrowLeft') { e.preventDefault(); stepViewCard(-1); }
+ else if (e.key === 'ArrowRight') { e.preventDefault(); stepViewCard(1); }
+ else if (e.key === ' ') { e.preventDefault(); toggleViewAnswer(); }
+ }
  return;
  }
  if (document.getElementById('reviewOverlay').classList.contains('active')) {

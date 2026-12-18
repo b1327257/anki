@@ -1451,6 +1451,97 @@
  user-select: text;
  -webkit-user-select: text;
  }
+ .review-text-content.srs-rich {
+ white-space: normal;
+ line-height: 1.72;
+ }
+ .srs-rich > :first-child { margin-top: 0; }
+ .srs-rich .rn-h1 {
+ font-size: 1.12em;
+ font-weight: 800;
+ color: var(--text-primary);
+ border-bottom: 1.5px solid #f59e0b;
+ padding-bottom: 3px;
+ margin: 12px 0 6px;
+ }
+ .srs-rich .rn-h2 {
+ font-size: 1.02em;
+ font-weight: 800;
+ color: #92400e;
+ border-left: 3px solid #f59e0b;
+ padding-left: 8px;
+ margin: 11px 0 5px;
+ }
+ .srs-rich .rn-h3 {
+ font-size: 0.96em;
+ font-weight: 800;
+ color: #b45309;
+ margin: 9px 0 4px;
+ }
+ .srs-rich .rn-p { margin: 3px 0; }
+ .srs-rich .rn-li {
+ position: relative;
+ padding-left: 15px;
+ margin: 3px 0;
+ }
+ .srs-rich .rn-li::before {
+ content: "•";
+ position: absolute;
+ left: 2px;
+ color: #d97706;
+ font-weight: 800;
+ }
+ .srs-rich .rn-hr {
+ border: none;
+ border-top: 1px dashed #fcd34d;
+ margin: 8px 0;
+ }
+ .srs-rich strong {
+ color: var(--text-primary);
+ font-weight: 800;
+ }
+ .srs-rich .note-red {
+ color: #dc2626;
+ font-weight: 800;
+ }
+ .srs-rich .note-blue {
+ color: #1d4ed8;
+ font-weight: 800;
+ }
+ .srs-rich .note-hl {
+ background: #fef08a;
+ color: #1d1d1f;
+ padding: 0 3px;
+ border-radius: 3px;
+ font-weight: 700;
+ }
+ [data-theme="dark"] .srs-rich .rn-h2 { color: #fbbf24; }
+ [data-theme="dark"] .srs-rich .rn-h3 { color: #fcd34d; }
+ [data-theme="dark"] .srs-rich .note-red { color: #f87171; }
+ [data-theme="dark"] .srs-rich .note-blue { color: #60a5fa; }
+ [data-theme="dark"] .srs-rich .note-hl { background: rgba(250, 204, 21, 0.28); color: #fef9c3; }
+ [data-theme="dark"] .srs-rich .rn-hr { border-top-color: rgba(251, 191, 36, 0.35); }
+ .fsrs-slider-row {
+ display: flex;
+ align-items: center;
+ gap: 12px;
+ margin-top: 10px;
+ }
+ .fsrs-slider-row input[type="range"] {
+ flex: 1;
+ accent-color: var(--accent);
+ cursor: pointer;
+ }
+ .fsrs-ret-badge {
+ min-width: 52px;
+ text-align: center;
+ font-size: 16px;
+ font-weight: 800;
+ color: var(--accent-text);
+ background: var(--accent-soft);
+ padding: 4px 10px;
+ border-radius: 999px;
+ }
 
  .review-images-grid {
  display: grid;
@@ -2005,6 +2096,22 @@
  </div>
 
  <div class="panel">
+ <h2 class="panel-title">FSRS-6 記憶スケジュール設定</h2>
+ <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+ <span style="font-size:13.5px; font-weight:700; color:var(--text-primary);">目標記憶保持率（Desired Retention）</span>
+ <span class="fsrs-ret-badge" id="desiredRetentionValue">90%</span>
+ </div>
+ <div class="fsrs-slider-row">
+ <span style="font-size:12px; font-weight:700; color:var(--text-muted);">80%</span>
+ <input type="range" id="desiredRetentionSlider" min="80" max="95" step="1" value="90">
+ <span style="font-size:12px; font-weight:700; color:var(--text-muted);">95%</span>
+ </div>
+ <div style="font-size:12px; color:var(--text-secondary); margin-top:6px; line-height:1.5;">
+ 標準は <strong>90%</strong>。高くすると復習間隔が短くなり定着重視、低くすると復習負担を軽減できます。
+ </div>
+ </div>
+
+ <div class="panel">
  <h2 class="panel-title">バックアップ・復元</h2>
  <div style="display:flex; flex-wrap:wrap; gap:10px;">
  <button type="button" class="primary-btn" id="exportBackupBtn">
@@ -2551,111 +2658,288 @@
  }
 
  /* =========================================================
- * 4. 4段階分散学習アルゴリズム（Anki / FSRS 改良SM-2 + Fuzz Factor）
+ * 4. FSRS-6 4段階分散学習アルゴリズム（21パラメータ・べき乗則 + Fuzz Factor）
  * ========================================================= */
+ var FSRS6_W = [
+ 0.212, 1.2931, 2.3065, 8.2956,
+ 6.4133, 0.8334, 3.0194, 0.001,
+ 1.8722, 0.1666, 0.796, 1.4835,
+ 0.0614, 0.2629, 1.6483, 0.6014,
+ 1.8729, 0.5425, 0.0912, 0.0658,
+ 0.1542
+ ];
+ var FSRS6_DECAY = FSRS6_W[20];
+ var FSRS6_FACTOR = Math.pow(0.9, -1 / FSRS6_DECAY) - 1;
+ var FSRS6_MAX_INTERVAL = 365;
+
+ function clampVal(v, lo, hi) {
+ return Math.max(lo, Math.min(hi, v));
+ }
+
+ function getDesiredRetention() {
+ return clampVal(Number((typeof state !== 'undefined' && state.desiredRetention) || 0.90), 0.80, 0.95);
+ }
+
+ function fsrs6R(t, s) {
+ return Math.pow(1 + FSRS6_FACTOR * (Math.max(0, Number(t) || 0) / Math.max(0.1, Number(s) || 0.1)), -FSRS6_DECAY);
+ }
+
+ function fsrs6Interval(s, r) {
+ var dr = clampVal(Number(r || getDesiredRetention()), 0.80, 0.95);
+ var iv = Math.round((Math.max(0.1, Number(s) || 0.1) / FSRS6_FACTOR) * (Math.pow(dr, -1 / FSRS6_DECAY) - 1));
+ return clampVal(iv, 1, FSRS6_MAX_INTERVAL);
+ }
+
+ function fsrs6InitS(grade) {
+ return FSRS6_W[clampVal(Math.round(Number(grade) || 3), 1, 4) - 1];
+ }
+
+ function fsrs6InitD(grade) {
+ return clampVal(FSRS6_W[4] - Math.exp(FSRS6_W[5] * (clampVal(Math.round(Number(grade) || 3), 1, 4) - 1)) + 1, 1, 10);
+ }
+
+ function fsrs6NextD(d, grade) {
+ var prevD = clampVal(Number(d) || 5, 1, 10);
+ var deltaD = -FSRS6_W[6] * (clampVal(Math.round(Number(grade) || 3), 1, 4) - 3);
+ var dp = prevD + deltaD * ((10 - prevD) / 9);
+ var d04 = fsrs6InitD(4);
+ return clampVal(FSRS6_W[7] * d04 + (1 - FSRS6_W[7]) * dp, 1, 10);
+ }
+
+ function fsrs6SameDayS(s, grade) {
+ var prevS = Math.max(0.1, Number(s) || 0.1);
+ var gr = clampVal(Math.round(Number(grade) || 3), 1, 4);
+ var inc = Math.exp(FSRS6_W[17] * (gr - 3 + FSRS6_W[18])) * Math.pow(prevS, -FSRS6_W[19]);
+ if (gr >= 3) inc = Math.max(1, inc);
+ return clampVal(prevS * inc, 0.1, FSRS6_MAX_INTERVAL);
+ }
+
+ function fsrs6RecallS(d, s, r, grade) {
+ var prevD = clampVal(Number(d) || 5, 1, 10);
+ var prevS = Math.max(0.1, Number(s) || 0.1);
+ var curR = clampVal(Number(r) || 0.9, 0.01, 0.999);
+ var hardPenalty = (grade === 2) ? FSRS6_W[15] : 1;
+ var easyBonus = (grade === 4) ? FSRS6_W[16] : 1;
+ var sNew = prevS * (
+ 1 + Math.exp(FSRS6_W[8]) *
+ (11 - prevD) *
+ Math.pow(prevS, -FSRS6_W[9]) *
+ (Math.exp(FSRS6_W[10] * (1 - curR)) - 1) *
+ hardPenalty * easyBonus
+ );
+ return clampVal(Math.max(prevS, sNew), 0.1, FSRS6_MAX_INTERVAL);
+ }
+
+ function fsrs6ForgetS(d, s, r) {
+ var prevD = clampVal(Number(d) || 5, 1, 10);
+ var prevS = Math.max(0.1, Number(s) || 0.1);
+ var curR = clampVal(Number(r) || 0.9, 0.01, 0.999);
+ var sFail = FSRS6_W[11] *
+ Math.pow(prevD, -FSRS6_W[12]) *
+ (Math.pow(prevS + 1, FSRS6_W[13]) - 1) *
+ Math.exp(FSRS6_W[14] * (1 - curR));
+ return clampVal(Math.min(prevS, sFail), 0.1, FSRS6_MAX_INTERVAL);
+ }
+
+ function efToFsrsD(ef) {
+ var e = clampVal(Number(ef) || 2.5, 1.3, 3.0);
+ return clampVal(Math.round((5.0 + (2.5 - e) * 3.15) * 100) / 100, 1.0, 10.0);
+ }
+
+ function fsrsDToEf(d) {
+ var dv = clampVal(Number(d) || 5.0, 1.0, 10.0);
+ return clampVal(Math.round((2.5 - (dv - 5.0) / 3.15) * 100) / 100, 1.3, 3.0);
+ }
+
+ function ensureFsrsParams(card) {
+ if (!card || typeof card !== 'object') return;
+ var dVal = (typeof card.difficulty === 'number' && !isNaN(card.difficulty))
+ ? card.difficulty
+ : ((typeof card.fsrsD === 'number' && !isNaN(card.fsrsD)) ? card.fsrsD : efToFsrsD(card.efactor || 2.5));
+ card.difficulty = clampVal(dVal, 1.0, 10.0);
+ var sVal = (typeof card.stability === 'number' && !isNaN(card.stability))
+ ? card.stability
+ : ((typeof card.fsrsS === 'number' && !isNaN(card.fsrsS)) ? card.fsrsS : (Number(card.interval || 0) > 0 ? Number(card.interval) : 0));
+ card.stability = clampVal(sVal, 0, FSRS6_MAX_INTERVAL);
+ }
+
  function calculateSchedule(card, grade, todayStr, applyFuzz) {
+ ensureFsrsParams(card);
+ var dr = getDesiredRetention();
  var prevRep = Number(card.repetition || 0);
- var prevInterval = Number(card.interval || 0);
- var prevEF = Number(card.efactor || 2.5);
+ var prevIv = Number(card.interval || 0);
+ var prevD = clampVal(Number(card.difficulty || 5), 1, 10);
+ var prevS = Math.max(0, Number(card.stability || prevIv || 0));
  var lapsedToday = Boolean(card.lapsedTodayDate && card.lapsedTodayDate === todayStr);
- var savedPreLapseIv = Number(card.preLapseInterval || 0);
+ var savedPre = Number(card.preLapseInterval || 0);
 
- var overdueDays = 0;
- if (card.nextReviewDate && todayStr && card.nextReviewDate < todayStr) {
- overdueDays = Math.max(0, diffDaysBetween(todayStr, card.nextReviewDate));
+ var elapsed = 0;
+ if (card.lastReviewedAt) {
+ elapsed = Math.max(0, diffDaysBetween(todayStr, getLocalDateString(new Date(card.lastReviewedAt))));
+ } else if (card.nextReviewDate && prevIv > 0) {
+ elapsed = Math.max(0, prevIv - diffDaysBetween(card.nextReviewDate, todayStr));
  }
+ var rNow = prevS > 0 ? fsrs6R(elapsed, prevS) : dr;
 
+ var newD = prevD;
+ var newS = prevS;
  var newRep = prevRep;
- var newInterval = 0;
- var newEF = prevEF;
- var nextPreLapseIv = savedPreLapseIv;
- var nextLapsedTodayDate = card.lapsedTodayDate || null;
+ var newIv = 0;
+ var nextPre = savedPre;
+ var nextLapsed = card.lapsedTodayDate || null;
 
+ if (prevRep === 0 && prevS === 0 && !lapsedToday) {
+ newD = fsrs6InitD(grade);
+ newS = fsrs6InitS(grade);
  if (grade === 1) {
- newEF = Math.max(1.3, prevEF - 0.20);
- if (prevInterval >= 10) {
- nextPreLapseIv = prevInterval;
- }
- nextLapsedTodayDate = todayStr;
+ nextLapsed = todayStr;
  newRep = 0;
- newInterval = 0;
- } else if (lapsedToday) {
- if (grade === 2) newEF = Math.max(1.3, prevEF - 0.10);
- else if (grade === 4) newEF = Math.min(3.0, prevEF + 0.05);
-
- if (savedPreLapseIv >= 10) {
- var ratio = (grade === 2) ? 0.20 : ((grade === 3) ? 0.25 : 0.30);
- newInterval = Math.max(2, Math.round(savedPreLapseIv * ratio));
+ newIv = 0;
  } else {
- newInterval = 1;
- }
  newRep = 1;
- nextPreLapseIv = 0;
- } else if (grade === 2) {
- newEF = Math.max(1.3, prevEF - 0.15);
- if (prevRep === 0) {
- newInterval = 1;
- } else if (prevRep === 1) {
- newInterval = Math.max(3, prevInterval + 1);
- } else {
- newInterval = Math.max(prevInterval + 1, Math.round(prevInterval * 1.2));
+ newIv = fsrs6Interval(newS, dr);
  }
- newRep = prevRep + 1;
- nextPreLapseIv = 0;
- } else if (grade === 3) {
- newEF = prevEF;
- if (prevRep === 0) {
- newInterval = 3;
- } else if (prevRep === 1) {
- var baseGood = 6;
- var bonusGood = overdueDays > 0 ? Math.round((prevInterval + overdueDays * 0.5) * newEF) : baseGood;
- newInterval = Math.max(baseGood, bonusGood);
- } else {
- var effGood = prevInterval + overdueDays * 0.5;
- newInterval = Math.max(prevInterval + 1, Math.round(effGood * newEF));
+ } else if (grade === 1) {
+ if (!lapsedToday) {
+ newD = fsrs6NextD(prevD, 1);
+ newS = fsrs6ForgetS(prevD, Math.max(0.1, prevS), rNow);
+ if (prevIv >= 10) nextPre = prevIv;
  }
- newRep = prevRep + 1;
- nextPreLapseIv = 0;
+ nextLapsed = todayStr;
+ newRep = 0;
+ newIv = 0;
+ } else if (lapsedToday) {
+ newD = fsrs6NextD(prevD, grade);
+ newS = fsrs6SameDayS(Math.max(0.1, prevS), grade);
+ newIv = fsrs6Interval(newS, dr);
+ newRep = 1;
+ nextPre = 0;
  } else {
- newEF = Math.min(3.0, prevEF + 0.15);
- if (prevRep === 0) {
- newInterval = 4;
- } else if (prevRep === 1) {
- var baseEasy = 10;
- var bonusEasy = overdueDays > 0 ? Math.round((prevInterval + overdueDays) * newEF * 1.3) : baseEasy;
- newInterval = Math.max(baseEasy, bonusEasy);
- } else {
- var effEasy = prevInterval + overdueDays;
- newInterval = Math.max(prevInterval + 2, Math.round(effEasy * newEF * 1.3));
- }
+ newD = fsrs6NextD(prevD, grade);
+ newS = (elapsed === 0)
+ ? fsrs6SameDayS(Math.max(0.1, prevS), grade)
+ : fsrs6RecallS(prevD, Math.max(0.1, prevS), rNow, grade);
+ newIv = fsrs6Interval(newS, dr);
  newRep = prevRep + 1;
- nextPreLapseIv = 0;
+ nextPre = 0;
  }
 
- newEF = Math.round(newEF * 100) / 100;
- if (applyFuzz && grade >= 2 && newInterval >= 3) {
- var fuzzRange = Math.min(7, Math.max(1, Math.round(newInterval * 0.10)));
+ newD = Math.round(newD * 100) / 100;
+ newS = Math.round(newS * 100) / 100;
+ var newEF = fsrsDToEf(newD);
+
+ if (applyFuzz && grade !== 1 && newIv >= 3) {
+ var fuzzRange = (newIv < 7) ? 1 : Math.max(1, Math.min(7, Math.round(newIv * 0.10)));
  var fuzzOffset = Math.floor(Math.random() * (fuzzRange * 2 + 1)) - fuzzRange;
- newInterval = Math.max(2, newInterval + fuzzOffset);
+ newIv = Math.max(2, newIv + fuzzOffset);
  }
- if (newInterval > 365) newInterval = 365;
+ if (newIv > FSRS6_MAX_INTERVAL) newIv = FSRS6_MAX_INTERVAL;
 
- var nextDate = (grade === 1) ? todayStr : addDaysToDateString(todayStr, newInterval);
  return {
  repetition: newRep,
- interval: newInterval,
+ interval: newIv,
  efactor: newEF,
- nextReviewDate: nextDate,
+ stability: newS,
+ difficulty: newD,
+ fsrsVersion: 6,
+ nextReviewDate: (grade === 1) ? todayStr : addDaysToDateString(todayStr, newIv),
  lastScore: grade,
  lastReviewedAt: new Date().toISOString(),
- preLapseInterval: nextPreLapseIv,
- lapsedTodayDate: nextLapsedTodayDate
+ preLapseInterval: nextPre,
+ lapsedTodayDate: nextLapsed
  };
  }
 
  /* =========================================================
- * 5. 画像自動圧縮（長辺1600px / JPEG 0.88）
+ * 5. 画像自動圧縮（長辺1600px / WebP優先・JPEGフォールバック）＆メディア解決＆リッチ記法
  * ========================================================= */
+ var _bestImgMime = null;
+ function getBestImageMime() {
+ if (_bestImgMime) return _bestImgMime;
+ try {
+ var c = document.createElement('canvas');
+ c.width = 2;
+ c.height = 2;
+ var u = c.toDataURL('image/webp', IMG_QUALITY);
+ _bestImgMime = (typeof u === 'string' && u.indexOf('data:image/webp') === 0) ? 'image/webp' : 'image/jpeg';
+ } catch (e) {
+ _bestImgMime = 'image/jpeg';
+ }
+ return _bestImgMime;
+ }
+
+ function isMediaId(val) {
+ return typeof val === 'string' && val.length > 0 && val.length < 120 && val.indexOf('data:') !== 0 && val.indexOf('http') !== 0;
+ }
+
+ function resolveMediaSrc(val) {
+ if (!val) return '';
+ if (isMediaId(val)) {
+ return (typeof state !== 'undefined' && state.media && state.media[val]) ? state.media[val] : '';
+ }
+ return val;
+ }
+
+ function formatInlineRich(escapedStr) {
+ return escapedStr
+ .replace(/==(.+?)==/g, '<mark class="note-hl">$1</mark>')
+ .replace(/!!(.+?)!!/g, '<span class="note-red">$1</span>')
+ .replace(/@@(.+?)@@/g, '<span class="note-blue">$1</span>')
+ .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+ }
+
+ function renderRichHtml(rawText) {
+ var lines = String(rawText || '').replace(/\r\n?/g, '\n').split('\n');
+ var out = [];
+ for (var i = 0; i < lines.length; i++) {
+ var line = lines[i];
+ var trimmed = line.trim();
+ if (!trimmed) {
+ out.push('<div style="height:6px"></div>');
+ continue;
+ }
+ if (/^-{3,}$/.test(trimmed)) {
+ out.push('<hr class="rn-hr">');
+ continue;
+ }
+ var h3 = trimmed.match(/^###\s+(.+)$/);
+ if (h3) {
+ out.push('<div class="rn-h3">' + formatInlineRich(escapeHtml(h3[1])) + '</div>');
+ continue;
+ }
+ var h2 = trimmed.match(/^##\s+(.+)$/);
+ if (h2) {
+ out.push('<div class="rn-h2">' + formatInlineRich(escapeHtml(h2[1])) + '</div>');
+ continue;
+ }
+ var h1 = trimmed.match(/^#\s+(.+)$/);
+ if (h1) {
+ out.push('<div class="rn-h1">' + formatInlineRich(escapeHtml(h1[1])) + '</div>');
+ continue;
+ }
+ if (/^【.+】$/.test(trimmed)) {
+ out.push('<div class="rn-h2">' + formatInlineRich(escapeHtml(trimmed)) + '</div>');
+ continue;
+ }
+ var li = trimmed.match(/^(?:[-*・•])\s*(.+)$/);
+ if (li) {
+ out.push('<div class="rn-li">' + formatInlineRich(escapeHtml(li[1])) + '</div>');
+ continue;
+ }
+ out.push('<div class="rn-p">' + formatInlineRich(escapeHtml(line)) + '</div>');
+ }
+ return out.join('');
+ }
+
+ function stripRichSyntax(rawText) {
+ return String(rawText || '')
+ .replace(/^#{1,3}\s+/gm, '')
+ .replace(/^-{3,}$/gm, '')
+ .replace(/(==|!!|@@|\*\*)/g, '')
+ .replace(/\s+/g, ' ')
+ .trim();
+ }
+
  function compressImageFile(file) {
  return new Promise(function(resolve, reject) {
  var reader = new FileReader();
@@ -2682,7 +2966,8 @@
  ctx.fillStyle = '#ffffff';
  ctx.fillRect(0, 0, w, h);
  ctx.drawImage(img, 0, 0, w, h);
- var dataUrl = canvas.toDataURL('image/jpeg', IMG_QUALITY);
+ var mime = getBestImageMime();
+ var dataUrl = canvas.toDataURL(mime, IMG_QUALITY);
  resolve(dataUrl);
  };
  img.onerror = function() { reject(new Error('画像の読み込みに失敗しました')); };
@@ -2694,8 +2979,9 @@
  }
 
  function estimateBase64KB(dataUrl) {
- if (!dataUrl) return 0;
- var base64Length = dataUrl.length - (dataUrl.indexOf(',') + 1);
+ var resolved = resolveMediaSrc(dataUrl);
+ if (!resolved) return 0;
+ var base64Length = resolved.length - (resolved.indexOf(',') + 1);
  var byteLength = (base64Length * 3) / 4;
  return Math.max(1, Math.round(byteLength / 1024));
  }
@@ -2718,6 +3004,7 @@
  media: {},
  tags: DEFAULT_TAGS.slice(),
  theme: 'light',
+ desiredRetention: 0.90,
  dueOrderMode: 'shuffle',
  curveViewMode: 'sawtooth',
  regInitialTiming: 'today',
@@ -2926,25 +3213,22 @@
  return freshList.concat(retestList);
  }
 
- var POWER_DECAY = 0.5;
- var POWER_ALPHA = 0.5625;
-
  function calcPowerLawRetention(elapsedDays, stabilityDays) {
- var t = Math.max(0, Number(elapsedDays || 0));
- var s = Math.max(0.8, Number(stabilityDays || 0) || 1.0);
- return Math.pow(1 + POWER_ALPHA * (t / s), -POWER_DECAY);
+ return fsrs6R(elapsedDays, stabilityDays);
  }
 
  function getCardStabilityAndElapsed(card, todayStr) {
+ ensureFsrsParams(card);
  var isLapsed = (card.lastScore === 1 || (Number(card.interval || 0) === 0 && Boolean(card.lastReviewedAt)));
- var s = isLapsed ? 0.5 : Math.max(1.0, Number(card.interval || 0) || 1.0);
+ var rawS = Number(card.stability || card.interval || 0);
+ var s = isLapsed ? Math.max(0.2, rawS || 0.5) : Math.max(0.5, rawS || FSRS6_W[2]);
  var elapsed = 0;
  if (card.lastReviewedAt) {
  var lastDateStr = getLocalDateString(new Date(card.lastReviewedAt));
  elapsed = Math.max(0, diffDaysBetween(todayStr, lastDateStr));
- } else if (card.nextReviewDate) {
+ } else if (card.nextReviewDate && Number(card.interval || 0) > 0) {
  var diffToNext = diffDaysBetween(card.nextReviewDate, todayStr);
- elapsed = Math.max(0, s - diffToNext);
+ elapsed = Math.max(0, Number(card.interval) - diffToNext);
  }
  return { s: s, elapsed: elapsed, isLapsed: isLapsed };
  }
@@ -2952,10 +3236,10 @@
  function estimateCardRetention(card, todayStr) {
  var info = getCardStabilityAndElapsed(card, todayStr);
  if (info.isLapsed && card.lastReviewedAt) {
- var rLapsed = 0.48 * calcPowerLawRetention(info.elapsed, 0.5);
+ var rLapsed = 0.48 * fsrs6R(info.elapsed, Math.max(0.2, info.s));
  return Math.max(0.05, Math.min(0.75, rLapsed));
  }
- var r = calcPowerLawRetention(info.elapsed, info.s);
+ var r = fsrs6R(info.elapsed, info.s);
  return Math.max(0.05, Math.min(1.0, r));
  }
 
@@ -2978,22 +3262,24 @@
  avgBadge.textContent = '現在保持率 ' + Math.round((sumR / total) * 100) + '%';
  }
 
+ var dr = getDesiredRetention();
+ var drPct = Math.round(dr * 100);
  var x0 = 34, x1 = 316, yTop = 16, yBot = 128;
  var w = x1 - x0;
  var h = yBot - yTop;
  var maxDays = 30;
- var y80 = (yBot - 0.8 * h).toFixed(1);
+ var yTarget = (yBot - dr * h).toFixed(1);
  var y50 = (yBot - 0.5 * h).toFixed(1);
 
  var svgHtml = '';
- svgHtml += '<rect x="' + x0 + '" y="' + yTop + '" width="' + w + '" height="' + (0.2 * h).toFixed(1) + '" fill="var(--accent-soft)" opacity="0.35" />';
+ svgHtml += '<rect x="' + x0 + '" y="' + yTop + '" width="' + w + '" height="' + ((1 - dr) * h).toFixed(1) + '" fill="var(--accent-soft)" opacity="0.35" />';
  svgHtml += '<line x1="' + x0 + '" y1="' + yTop + '" x2="' + x1 + '" y2="' + yTop + '" stroke="var(--border-color)" stroke-width="1" />';
- svgHtml += '<line x1="' + x0 + '" y1="' + y80 + '" x2="' + x1 + '" y2="' + y80 + '" stroke="#d97706" stroke-width="1.2" stroke-dasharray="4 3" />';
+ svgHtml += '<line x1="' + x0 + '" y1="' + yTarget + '" x2="' + x1 + '" y2="' + yTarget + '" stroke="#d97706" stroke-width="1.2" stroke-dasharray="4 3" />';
  svgHtml += '<line x1="' + x0 + '" y1="' + y50 + '" x2="' + x1 + '" y2="' + y50 + '" stroke="var(--border-color)" stroke-width="1" />';
  svgHtml += '<line x1="' + x0 + '" y1="' + yBot + '" x2="' + x1 + '" y2="' + yBot + '" stroke="var(--border-color)" stroke-width="1" />';
 
- svgHtml += '<text x="2" y="' + (yTop + 4) + '" font-size="9.5" font-weight="700" fill="var(--text-muted)">100%</text>';
- svgHtml += '<text x="4" y="' + (Number(y80) + 3) + '" font-size="9.5" font-weight="800" fill="#d97706">80%</text>';
+ svgHtml += '<text x="2" y="' + (yTop + 2) + '" font-size="9" font-weight="700" fill="var(--text-muted)">100%</text>';
+ svgHtml += '<text x="4" y="' + Math.max(yTop + 13, Number(yTarget) + 3).toFixed(1) + '" font-size="9" font-weight="800" fill="#d97706">' + drPct + '%</text>';
  svgHtml += '<text x="6" y="' + (Number(y50) + 3) + '" font-size="9.5" font-weight="700" fill="var(--text-muted)">50%</text>';
  svgHtml += '<text x="12" y="' + (yBot + 3) + '" font-size="9.5" font-weight="700" fill="var(--text-muted)">0%</text>';
 
@@ -3004,21 +3290,40 @@
  });
 
  if (state.curveViewMode === 'sawtooth') {
+ var s0 = FSRS6_W[2];
  var noReviewPts = [];
  for (var d0 = 0; d0 <= maxDays; d0 += 0.5) {
- var r0 = calcPowerLawRetention(d0, 2.0);
+ var r0 = fsrs6R(d0, s0);
  var px0 = x0 + (d0 / maxDays) * w;
  var py0 = yBot - r0 * h;
  noReviewPts.push((d0 === 0 ? 'M ' : 'L ') + px0.toFixed(1) + ' ' + py0.toFixed(1));
  }
  svgHtml += '<path d="' + noReviewPts.join(' ') + '" fill="none" stroke="var(--text-muted)" stroke-width="1.6" stroke-dasharray="3 3" opacity="0.65" />';
 
- var stages = [
- { startDay: 0, endDay: 2, s: 2.0, color: '#f59e0b', label: '初回' },
- { startDay: 2, endDay: 8, s: 6.0, color: '#0284c7', label: '1回' },
- { startDay: 8, endDay: 21, s: 13.0, color: '#0284c7', label: '2回' },
- { startDay: 21, endDay: 30, s: 38.0, color: '#16a34a', label: '3回+' }
- ];
+ var dSum = 0;
+ var dCount = 0;
+ state.cards.forEach(function(c) {
+ ensureFsrsParams(c);
+ if (c.lastReviewedAt || Number(c.repetition || 0) > 0) {
+ dSum += Number(c.difficulty || 5);
+ dCount++;
+ }
+ });
+ var avgD = dCount > 0 ? clampVal(dSum / dCount, 1, 10) : 5.0;
+
+ var stages = [];
+ var curDay = 0;
+ var curS = s0;
+ var curD = avgD;
+ for (var si = 0; si < 4 && curDay < maxDays; si++) {
+ var iv = fsrs6Interval(curS, dr);
+ var endDay = (si === 3) ? maxDays : Math.min(maxDays, curDay + iv);
+ if (endDay <= curDay) endDay = Math.min(maxDays, curDay + 1);
+ stages.push({ startDay: curDay, endDay: endDay, s: curS });
+ curDay = endDay;
+ curS = fsrs6RecallS(curD, curS, dr, 3);
+ curD = fsrs6NextD(curD, 3);
+ }
 
  var sawPts = [];
  stages.forEach(function(st, idx) {
@@ -3030,10 +3335,10 @@
  }
  var step = 0.25;
  for (var dt = step; dt <= (st.endDay - st.startDay) + 0.001; dt += step) {
- var curDay = st.startDay + dt;
- if (curDay > st.endDay) curDay = st.endDay;
- var rVal = calcPowerLawRetention(curDay - st.startDay, st.s);
- var sx = x0 + (curDay / maxDays) * w;
+ var cd = st.startDay + dt;
+ if (cd > st.endDay) cd = st.endDay;
+ var rVal = fsrs6R(cd - st.startDay, st.s);
+ var sx = x0 + (cd / maxDays) * w;
  var sy = yBot - rVal * h;
  sawPts.push('L ' + sx.toFixed(1) + ' ' + sy.toFixed(1));
  }
@@ -3050,13 +3355,13 @@
  else stageCounts[3]++;
  });
 
- var badgeOffsets = [0, 20, 14, 14];
+ var badgeOffsets = [0, 18, 14, 14];
  stages.forEach(function(st, idx) {
  var px = x0 + (st.startDay / maxDays) * w;
  if (idx > 0) {
- svgHtml += '<circle cx="' + px.toFixed(1) + '" cy="' + y80 + '" r="3.5" fill="#d97706" stroke="var(--bg-surface)" stroke-width="1.2" />';
+ svgHtml += '<circle cx="' + px.toFixed(1) + '" cy="' + yTarget + '" r="3.5" fill="#d97706" stroke="var(--bg-surface)" stroke-width="1.2" />';
  }
- var badgeX = Math.min(x1 - 16, Math.max(x0 + 6, px + badgeOffsets[idx]));
+ var badgeX = Math.min(x1 - 16, Math.max(x0 + 16, px + (badgeOffsets[idx] || 14)));
  var countText = stageCounts[idx] + '枚';
  svgHtml += '<rect x="' + (badgeX - 15).toFixed(1) + '" y="' + (yTop - 11) + '" width="30" height="14" rx="7" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="1" />';
  svgHtml += '<text x="' + badgeX.toFixed(1) + '" y="' + (yTop - 1) + '" font-size="8.5" font-weight="800" fill="var(--text-primary)" text-anchor="middle">' + countText + '</text>';
@@ -3064,28 +3369,30 @@
 
  state.cards.slice(0, 36).forEach(function(c) {
  var rep = Number(c.repetition || 0);
- var stIdx = rep <= 0 ? 0 : (rep === 1 ? 1 : (rep === 2 ? 2 : 3));
+ var stIdx = Math.min(stages.length - 1, rep <= 0 ? 0 : (rep === 1 ? 1 : (rep === 2 ? 2 : 3)));
  var st = stages[stIdx];
+ if (!st) return;
  var info = getCardStabilityAndElapsed(c, todayStr);
  var rNow = estimateCardRetention(c, todayStr);
- var stageSpan = st.endDay - st.startDay;
- var ratio = Math.min(1.2, info.elapsed / info.s);
+ var stageSpan = Math.max(1, st.endDay - st.startDay);
+ var denom = Math.max(1, Number(c.interval || fsrs6Interval(info.s, dr)));
+ var ratio = Math.min(1.2, info.elapsed / denom);
  var plotDay = Math.min(maxDays, st.startDay + ratio * stageSpan);
  var cx = (x0 + (plotDay / maxDays) * w).toFixed(1);
  var cy = (yBot - rNow * h).toFixed(1);
- var dotColor = (c.nextReviewDate <= todayStr || rNow <= 0.80) ? '#dc2626' : '#16a34a';
+ var dotColor = (c.nextReviewDate <= todayStr || rNow <= dr) ? '#dc2626' : '#16a34a';
  svgHtml += '<circle cx="' + cx + '" cy="' + cy + '" r="3.2" fill="' + dotColor + '" stroke="var(--bg-surface)" stroke-width="1" />';
  });
 
  if (legendEl) {
  legendEl.innerHTML =
- '<span class="curve-legend-item"><span class="curve-line-swatch" style="background:var(--accent);"></span>反復による記憶推移</span>' +
- '<span class="curve-legend-item"><span class="curve-line-swatch" style="background:#d97706;"></span>80%復習ライン</span>' +
+ '<span class="curve-legend-item"><span class="curve-line-swatch" style="background:var(--accent);"></span>FSRS-6反復モデル</span>' +
+ '<span class="curve-legend-item"><span class="curve-line-swatch" style="background:#d97706;"></span>' + drPct + '%目標ライン</span>' +
  '<span class="curve-legend-item"><span class="legend-dot" style="width:8px;height:8px;background:#dc2626;display:inline-block;"></span>要復習</span>' +
  '<span class="curve-legend-item"><span class="legend-dot" style="width:8px;height:8px;background:#16a34a;display:inline-block;"></span>定着圏</span>';
  }
  } else {
- var sourceCards = state.cards.length > 0 ? state.cards : [{ interval: 2, nextReviewDate: todayStr, repetition: 0, efactor: 2.5 }];
+ var sourceCards = state.cards.length > 0 ? state.cards : [{ interval: 2, stability: FSRS6_W[2], difficulty: 5, nextReviewDate: todayStr, repetition: 0, efactor: 2.5 }];
  var dueTargetCards = sourceCards.filter(function(c) { return c.nextReviewDate && c.nextReviewDate <= todayStr; });
  var focusCards = dueTargetCards.length > 0 ? dueTargetCards : sourceCards;
 
@@ -3093,26 +3400,28 @@
  var withReviewPts = [];
  var dueFocusBoostPts = [];
 
+ var cachedNextS = new Map();
+ sourceCards.forEach(function(c) {
+ var nextSim = calculateSchedule(c, 3, todayStr, false);
+ cachedNextS.set(c, Math.max(0.5, Number(nextSim.stability || nextSim.interval || FSRS6_W[2])));
+ });
+
  for (var dayOffset = 0; dayOffset <= maxDays; dayOffset += 0.5) {
  var sumWithout = 0;
  var sumWith = 0;
  sourceCards.forEach(function(c) {
  var info = getCardStabilityAndElapsed(c, todayStr);
- sumWithout += calcPowerLawRetention(info.elapsed + dayOffset, info.s);
+ sumWithout += fsrs6R(info.elapsed + dayOffset, info.s);
  if (c.nextReviewDate && c.nextReviewDate <= todayStr) {
- var nextSim = calculateSchedule(c, 3, todayStr, false);
- var boostedS = Math.max(3.0, Number(nextSim.interval || 3));
- sumWith += calcPowerLawRetention(dayOffset, boostedS);
+ sumWith += fsrs6R(dayOffset, cachedNextS.get(c));
  } else {
- sumWith += calcPowerLawRetention(info.elapsed + dayOffset, info.s);
+ sumWith += fsrs6R(info.elapsed + dayOffset, info.s);
  }
  });
 
  var sumFocusBoost = 0;
  focusCards.forEach(function(c) {
- var nextSim = calculateSchedule(c, 3, todayStr, false);
- var boostedS = Math.max(3.0, Number(nextSim.interval || 3));
- sumFocusBoost += calcPowerLawRetention(dayOffset, boostedS);
+ sumFocusBoost += fsrs6R(dayOffset, cachedNextS.get(c));
  });
 
  var avgWithout = sumWithout / sourceCards.length;
@@ -3140,7 +3449,7 @@
  '<span class="curve-legend-item"><span class="curve-line-swatch" style="background:#f59e0b;"></span>放置時の全体減衰</span>' +
  '<span class="curve-legend-item"><span class="curve-line-swatch" style="background:#16a34a;"></span>復習後の全体減衰</span>' +
  ((dueTargetCards.length > 0 && dueTargetCards.length < sourceCards.length) ? '<span class="curve-legend-item"><span class="curve-line-swatch" style="background:var(--accent);"></span>本日対象カードの回復推移</span>' : '') +
- '<span class="curve-legend-item"><span class="curve-line-swatch" style="background:#d97706;"></span>80%目標ライン</span>';
+ '<span class="curve-legend-item"><span class="curve-line-swatch" style="background:#d97706;"></span>' + drPct + '%目標ライン</span>';
  }
  }
 
@@ -3174,6 +3483,9 @@
  var retLabel = document.getElementById(labelId);
  if (!svg || !card) return;
 
+ ensureFsrsParams(card);
+ var dr = getDesiredRetention();
+ var drPct = Math.round(dr * 100);
  var todayStr = getLocalDateString();
  var info = getCardStabilityAndElapsed(card, todayStr);
  var rNow = estimateCardRetention(card, todayStr);
@@ -3185,13 +3497,14 @@
  date: getLocalDateString(new Date(card.lastReviewedAt)),
  grade: card.lastScore || (card.interval > 0 ? 3 : 1),
  interval: card.interval || 1,
+ stability: card.stability || card.interval || FSRS6_W[2],
  repetition: card.repetition || 0
  });
  }
  if (history.length === 0 && createdDate) {
- history.push({ date: createdDate, grade: 3, interval: 1, isInitial: true });
+ history.push({ date: createdDate, grade: 3, interval: 1, stability: FSRS6_W[2], isInitial: true });
  } else if (history.length > 0 && createdDate && createdDate < history[0].date && !history[0].isInitial) {
- history.unshift({ date: createdDate, grade: 3, interval: 1, isInitial: true });
+ history.unshift({ date: createdDate, grade: 3, interval: 1, stability: FSRS6_W[2], isInitial: true });
  }
 
  var segments = [];
@@ -3206,7 +3519,9 @@
  } else {
  spanDays = Math.max(0, diffDaysBetween(todayStr, hItem.date));
  }
- var segS = (hItem.grade === 1 || !hItem.interval) ? 0.5 : Math.max(1.0, Number(hItem.interval));
+ var segS = (hItem.grade === 1)
+ ? Math.max(0.2, Number(hItem.stability || 0.5))
+ : Math.max(0.5, Number(hItem.stability || hItem.interval || FSRS6_W[2]));
  var startPeak = (hItem.grade === 1) ? 0.48 : 1.0;
  segments.push({
  startDay: cursorDay,
@@ -3220,14 +3535,15 @@
  }
 
  var currentCumulativeDay = cursorDay;
- var futureSpan = info.isLapsed ? 3 : Math.max(4, Math.round(info.s * 1.4));
+ var plannedIv = Number(card.interval || fsrs6Interval(info.s, dr));
+ var futureSpan = info.isLapsed ? 3 : Math.max(4, Math.round(plannedIv * 1.4));
  var totalHorizon = Math.max(7, Math.min(180, Math.ceil(currentCumulativeDay + futureSpan)));
- var plannedReviewDay = currentCumulativeDay + (info.isLapsed ? 0 : Math.max(0, info.s - info.elapsed));
+ var plannedReviewDay = currentCumulativeDay + (info.isLapsed ? 0 : Math.max(0, plannedIv - info.elapsed));
 
  var x0 = 32, x1 = 308, yTop = 12, yBot = 76;
  var w = x1 - x0;
  var h = yBot - yTop;
- var y80 = (yBot - 0.8 * h).toFixed(1);
+ var yTarget = (yBot - dr * h).toFixed(1);
 
  var pastPts = [];
  if (segments.length > 0) {
@@ -3240,7 +3556,7 @@
  var steps = 16;
  for (var k = 1; k <= steps; k++) {
  var dt = (k / steps) * span;
- var rVal = seg.startPeak * calcPowerLawRetention(dt, seg.s);
+ var rVal = seg.startPeak * fsrs6R(dt, seg.s);
  var px = x0 + ((seg.startDay + dt) / totalHorizon) * w;
  var py = yBot - rVal * h;
  pastPts.push('L ' + px.toFixed(1) + ' ' + py.toFixed(1));
@@ -3256,20 +3572,21 @@
  var d = currentCumulativeDay + (f / futureSteps) * (totalHorizon - currentCumulativeDay);
  var dtFromLast = Math.max(0, d - curBaseDay);
  var r = info.isLapsed
- ? (rNow * calcPowerLawRetention(d - currentCumulativeDay, 0.5))
- : calcPowerLawRetention(dtFromLast, info.s);
+ ? (rNow * fsrs6R(d - currentCumulativeDay, Math.max(0.2, info.s)))
+ : fsrs6R(dtFromLast, info.s);
  var fpx = x0 + (d / totalHorizon) * w;
  var fpy = yBot - r * h;
  futurePts.push((f === 0 ? 'M ' : 'L ') + fpx.toFixed(1) + ' ' + fpy.toFixed(1));
  }
 
  var nextGoodSim = calculateSchedule(card, 3, todayStr, false);
- var boostedS = Math.max(1, Number(nextGoodSim.interval || 3));
+ var boostedS = Math.max(0.5, Number(nextGoodSim.stability || nextGoodSim.interval || FSRS6_W[2]));
+ var boostedIv = Math.max(1, Number(nextGoodSim.interval || 1));
  var boostPts = [];
  for (var b = 0; b <= futureSteps; b++) {
  var bdt = (b / futureSteps) * (totalHorizon - currentCumulativeDay);
  var bd = currentCumulativeDay + bdt;
- var br = calcPowerLawRetention(bdt, boostedS);
+ var br = fsrs6R(bdt, boostedS);
  var bpx = x0 + (bd / totalHorizon) * w;
  var bpy = yBot - br * h;
  boostPts.push((b === 0 ? 'M ' : 'L ') + bpx.toFixed(1) + ' ' + bpy.toFixed(1));
@@ -3278,35 +3595,35 @@
  var curX = x0 + Math.min(1, currentCumulativeDay / totalHorizon) * w;
  var curY = yBot - rNow * h;
  var sX = x0 + Math.min(1, plannedReviewDay / totalHorizon) * w;
- var dotColor = (info.isLapsed || rNow <= 0.80) ? '#dc2626' : '#0284c7';
+ var dotColor = (info.isLapsed || rNow <= dr) ? '#dc2626' : '#0284c7';
 
  if (retLabel) {
  if (info.isLapsed) {
  retLabel.style.color = 'var(--danger)';
- retLabel.textContent = '⚠️ 再確認待ち・保持率 ' + Math.round(rNow * 100) + '%（合格で次回 ' + (boostedS === 1 ? '明日' : boostedS + '日後') + 'へ回復）';
+ retLabel.textContent = '⚠️ 再確認待ち・保持率 ' + Math.round(rNow * 100) + '%（合格で次回 ' + (boostedIv === 1 ? '明日' : boostedIv + '日後') + 'へ回復）';
  } else {
  retLabel.style.color = 'var(--accent-text)';
- retLabel.textContent = '現在保持率 ' + Math.round(rNow * 100) + '%（反復 ' + (card.repetition || 0) + '回 / 経過 ' + info.elapsed + '日 / S=' + info.s + '日）';
+ retLabel.textContent = '現在保持率 ' + Math.round(rNow * 100) + '%（反復 ' + (card.repetition || 0) + '回 / S=' + info.s.toFixed(1) + '日 / D=' + Number(card.difficulty || 5).toFixed(1) + '）';
  }
  }
 
  var html = '';
- html += '<rect x="' + x0 + '" y="' + yTop + '" width="' + w + '" height="' + (0.2 * h).toFixed(1) + '" fill="var(--accent-soft)" opacity="0.35" />';
+ html += '<rect x="' + x0 + '" y="' + yTop + '" width="' + w + '" height="' + ((1 - dr) * h).toFixed(1) + '" fill="var(--accent-soft)" opacity="0.35" />';
  html += '<line x1="' + x0 + '" y1="' + yTop + '" x2="' + x1 + '" y2="' + yTop + '" stroke="var(--border-color)" stroke-width="1" />';
- html += '<line x1="' + x0 + '" y1="' + y80 + '" x2="' + x1 + '" y2="' + y80 + '" stroke="#d97706" stroke-width="1" stroke-dasharray="3 3" />';
+ html += '<line x1="' + x0 + '" y1="' + yTarget + '" x2="' + x1 + '" y2="' + yTarget + '" stroke="#d97706" stroke-width="1" stroke-dasharray="3 3" />';
  html += '<line x1="' + x0 + '" y1="' + yBot + '" x2="' + x1 + '" y2="' + yBot + '" stroke="var(--border-color)" stroke-width="1" />';
 
  if (!info.isLapsed && plannedReviewDay <= totalHorizon) {
  html += '<line x1="' + sX.toFixed(1) + '" y1="' + yTop + '" x2="' + sX.toFixed(1) + '" y2="' + yBot + '" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="2 2" />';
- html += '<text x="' + sX.toFixed(1) + '" y="' + (yBot + 14) + '" font-size="8.5" font-weight="800" fill="#d97706" text-anchor="middle">次回(' + plannedReviewDay + '日)</text>';
+ html += '<text x="' + sX.toFixed(1) + '" y="' + (yBot + 14) + '" font-size="8.5" font-weight="800" fill="#d97706" text-anchor="middle">次回(' + Math.round(plannedReviewDay) + '日)</text>';
  }
 
- html += '<text x="2" y="' + (yTop + 4) + '" font-size="8.5" font-weight="700" fill="var(--text-muted)">100%</text>';
- html += '<text x="4" y="' + (Number(y80) + 3) + '" font-size="8.5" font-weight="800" fill="#d97706">80%</text>';
+ html += '<text x="2" y="' + (yTop + 2) + '" font-size="8.5" font-weight="700" fill="var(--text-muted)">100%</text>';
+ html += '<text x="4" y="' + Math.max(yTop + 12, Number(yTarget) + 3).toFixed(1) + '" font-size="8.5" font-weight="800" fill="#d97706">' + drPct + '%</text>';
  html += '<text x="10" y="' + (yBot + 3) + '" font-size="8.5" font-weight="700" fill="var(--text-muted)">0%</text>';
  html += '<text x="' + x0 + '" y="' + (yBot + 14) + '" font-size="8.5" font-weight="700" fill="var(--text-muted)">初回(0日)</text>';
  if (currentCumulativeDay > 0) {
- html += '<text x="' + curX.toFixed(1) + '" y="' + (yTop - 2) + '" font-size="8" font-weight="800" fill="' + dotColor + '" text-anchor="middle">現在(' + currentCumulativeDay + '日目)</text>';
+ html += '<text x="' + curX.toFixed(1) + '" y="' + (yTop - 2) + '" font-size="8" font-weight="800" fill="' + dotColor + '" text-anchor="middle">現在(' + Math.round(currentCumulativeDay) + '日目)</text>';
  }
  html += '<text x="' + x1 + '" y="' + (yBot + 14) + '" font-size="8.5" font-weight="700" fill="var(--text-muted)" text-anchor="end">' + totalHorizon + '日</text>';
 
@@ -3444,10 +3761,11 @@
  var item = document.createElement('div');
  item.className = 'thumb-item';
 
+ var resolvedSrc = resolveMediaSrc(dataUrl);
  var img = document.createElement('img');
- img.src = dataUrl;
+ img.src = resolvedSrc;
  img.alt = '画像 ' + (idx + 1);
- img.addEventListener('click', function() { openLightbox(dataUrl); });
+ img.addEventListener('click', function() { openLightbox(resolvedSrc); });
 
  var delBtn = document.createElement('button');
  delBtn.type = 'button';
@@ -4124,14 +4442,16 @@
  else if (diff === 0) statusLabel = '本日予定';
  else statusLabel = '次回: ' + card.nextReviewDate;
 
+ ensureFsrsParams(card);
  var occInfo = card.occlusion ? (' ｜ マスク #' + (card.occlusion.target + 1) + '/' + card.occlusion.rects.length) : '';
  document.getElementById('reviewCardMetaInfo').textContent =
- statusLabel + occInfo + ' ｜ 間隔: ' + (card.interval || 0) + '日 ｜ EF: ' + Number(card.efactor || 2.5).toFixed(2);
+ statusLabel + occInfo + ' ｜ 間隔: ' + (card.interval || 0) + '日 ｜ S: ' + Number(card.stability || 0).toFixed(1) + '日 ｜ D: ' + Number(card.difficulty || 5).toFixed(1);
 
  document.getElementById('reviewFrontBadge').textContent = card.occlusion ? '画像マスク' : '問題';
 
  var frontTextEl = document.getElementById('reviewFrontText');
- frontTextEl.textContent = card.frontText || '';
+ frontTextEl.classList.add('srs-rich');
+ frontTextEl.innerHTML = card.frontText ? renderRichHtml(card.frontText) : '';
  frontTextEl.style.display = card.frontText ? 'block' : 'none';
 
  var occContainer = document.getElementById('reviewOccContainer');
@@ -4150,12 +4470,14 @@
  occContainer.innerHTML = '';
  occActions.style.display = 'none';
  (card.frontImages || []).forEach(function(src) {
+ var resolvedSrc = resolveMediaSrc(src);
+ if (!resolvedSrc) return;
  var wrap = document.createElement('div');
  wrap.className = 'review-img-wrap';
  var img = document.createElement('img');
- img.src = src;
+ img.src = resolvedSrc;
  img.alt = '問題画像';
- img.addEventListener('click', function() { openLightbox(src); });
+ img.addEventListener('click', function() { openLightbox(resolvedSrc); });
  var hint = document.createElement('span');
  hint.className = 'zoom-hint';
  hint.textContent = 'タップで拡大';
@@ -4166,18 +4488,21 @@
  }
 
  var backTextEl = document.getElementById('reviewBackText');
- backTextEl.textContent = card.backText || '';
+ backTextEl.classList.add('srs-rich');
+ backTextEl.innerHTML = card.backText ? renderRichHtml(card.backText) : '';
  backTextEl.style.display = card.backText ? 'block' : 'none';
 
  var backImgsEl = document.getElementById('reviewBackImages');
  backImgsEl.innerHTML = '';
  (card.backImages || []).forEach(function(src) {
+ var resolvedSrc = resolveMediaSrc(src);
+ if (!resolvedSrc) return;
  var wrap = document.createElement('div');
  wrap.className = 'review-img-wrap';
  var img = document.createElement('img');
- img.src = src;
+ img.src = resolvedSrc;
  img.alt = '解説画像';
- img.addEventListener('click', function() { openLightbox(src); });
+ img.addEventListener('click', function() { openLightbox(resolvedSrc); });
  var hint = document.createElement('span');
  hint.className = 'zoom-hint';
  hint.textContent = 'タップで拡大';
@@ -4305,6 +4630,9 @@
  card.repetition = updated.repetition;
  card.interval = updated.interval;
  card.efactor = updated.efactor;
+ card.stability = updated.stability;
+ card.difficulty = updated.difficulty;
+ card.fsrsVersion = 6;
  card.nextReviewDate = updated.nextReviewDate;
  card.lastScore = updated.lastScore;
  card.lastReviewedAt = updated.lastReviewedAt;
@@ -4316,6 +4644,8 @@
  timestamp: updated.lastReviewedAt,
  grade: grade,
  interval: updated.interval,
+ stability: updated.stability,
+ difficulty: updated.difficulty,
  repetition: updated.repetition,
  efactor: updated.efactor
  });
@@ -4472,15 +4802,15 @@
  }
 
  var thumbSrc = (card.occlusion && state.media[card.occlusion.imgId])
- || (card.frontImages && card.frontImages[0])
- || (card.backImages && card.backImages[0])
+ || (card.frontImages && card.frontImages[0] && resolveMediaSrc(card.frontImages[0]))
+ || (card.backImages && card.backImages[0] && resolveMediaSrc(card.backImages[0]))
  || '';
  var thumbHtml = thumbSrc
  ? '<img class="card-item-thumb" src="' + thumbSrc + '" alt="サムネイル">'
  : '<div class="card-item-no-thumb">テキスト</div>';
 
  var titleSnippet = card.frontText
- ? card.frontText.replace(/\s+/g, ' ')
+ ? stripRichSyntax(card.frontText)
  : (card.occlusion
  ? ('🖼 画像マスク #' + (card.occlusion.target + 1) + '/' + card.occlusion.rects.length)
  : ('📷 画像問題（' + ((card.frontImages || []).length) + '枚）'));
@@ -4497,7 +4827,7 @@
  '<span class="due-chip ' + dueChipClass + '">' + escapeHtml(dueChipLabel) + '</span>' +
  '</div>' +
  '<div class="card-item-title">' + escapeHtml(titleSnippet) + '</div>' +
- '<div class="card-item-meta">間隔: ' + (card.interval || 0) + '日 ｜ 反復: ' + (card.repetition || 0) + '回 ｜ EF: ' + Number(card.efactor || 2.5).toFixed(2) + '</div>' +
+ '<div class="card-item-meta">間隔: ' + (card.interval || 0) + '日 ｜ 反復: ' + (card.repetition || 0) + '回 ｜ D: ' + Number(card.difficulty || efToFsrsD(card.efactor || 2.5)).toFixed(1) + '</div>' +
  '</div>' +
  '</div>' +
  '<div style="color:var(--text-muted); font-size:13px; font-weight:700; flex-shrink:0;">編集 ›</div>';
@@ -4601,7 +4931,8 @@
 
  var totalImages = Object.keys(state.media).length;
  state.cards.forEach(function(c) {
- totalImages += (c.frontImages ? c.frontImages.length : 0) + (c.backImages ? c.backImages.length : 0);
+ (c.frontImages || []).forEach(function(im) { if (!isMediaId(im)) totalImages++; });
+ (c.backImages || []).forEach(function(im) { if (!isMediaId(im)) totalImages++; });
  });
 
  document.getElementById('storageSizeText').textContent = sizeLabel;
@@ -4627,7 +4958,9 @@
  function exportBackupFile() {
  var payload = {
  appName: '分散学習アプリ',
- version: 3,
+ version: 4,
+ fsrsVersion: 6,
+ desiredRetention: getDesiredRetention(),
  exportedAt: new Date().toISOString(),
  tags: state.tags,
  cards: state.cards,
@@ -4675,25 +5008,47 @@
  }
  }
 
+ function normalizeImportedBackup(data) {
+ if (!data || typeof data !== 'object') return null;
+ var isUnified = Boolean(data.srs && typeof data.srs === 'object' && Array.isArray(data.srs.cards));
+ var srcObj = isUnified ? data.srs : data;
+ var cardsArr = Array.isArray(srcObj.cards) ? srcObj.cards : (Array.isArray(srcObj.srsCards) ? srcObj.srsCards : null);
+ if (!cardsArr) return null;
+ var tagsArr = Array.isArray(srcObj.tags) ? srcObj.tags : (Array.isArray(srcObj.srsTags) ? srcObj.srsTags : []);
+ var mediaObj = (srcObj.media && typeof srcObj.media === 'object')
+ ? srcObj.media
+ : ((srcObj.srsMedia && typeof srcObj.srsMedia === 'object') ? srcObj.srsMedia : {});
+ var drVal = (typeof srcObj.desiredRetention === 'number' && !isNaN(srcObj.desiredRetention))
+ ? clampVal(srcObj.desiredRetention, 0.80, 0.95)
+ : null;
+ return {
+ isUnified: isUnified,
+ cards: cardsArr,
+ tags: tagsArr,
+ media: mediaObj,
+ desiredRetention: drVal
+ };
+ }
+
  function handleImportBackupFile(file) {
  if (!file) return;
  var reader = new FileReader();
  reader.onload = function(e) {
  try {
  var data = JSON.parse(e.target.result);
- var cardsArr = Array.isArray(data && data.cards) ? data.cards : (Array.isArray(data && data.srsCards) ? data.srsCards : null);
- if (!cardsArr) {
+ var normalized = normalizeImportedBackup(data);
+ if (!normalized) {
  showToast('有効なバックアップファイルではありません');
  return;
  }
- var normalized = {
- cards: cardsArr,
- tags: Array.isArray(data.tags) ? data.tags : (Array.isArray(data.srsTags) ? data.srsTags : []),
- media: (data.media && typeof data.media === 'object') ? data.media : ((data.srsMedia && typeof data.srsMedia === 'object') ? data.srsMedia : {})
- };
+ var mediaCount = Object.keys(normalized.media || {}).length;
+ var sourceNote = normalized.isUnified ? '【勉強ログ統合バックアップ】' : '';
+ var msg = sourceNote + normalized.cards.length + ' 件のカード' +
+ (mediaCount > 0 ? '（画像 ' + mediaCount + ' 件）' : '') +
+ 'が含まれています。復元方法を選択してください。';
  openConfirmModal(
  'データの復元',
- normalized.cards.length + ' 件のカードが含まれています。復元方法を選択してください。',
+ msg,
  [
  { label: 'キャンセル', className: 'icon-btn' },
  {
@@ -4724,6 +5079,9 @@
  incomingTags.forEach(function(t) {
  if (t && t !== UNTAGGED_LABEL && state.tags.indexOf(t) < 0) state.tags.push(t);
  });
+ if (typeof data.desiredRetention === 'number' && !isNaN(data.desiredRetention)) {
+ state.desiredRetention = clampVal(data.desiredRetention, 0.80, 0.95);
+ }
 
  var chain = overwrite ? Promise.all([dbClearAllCards(), dbClearAllMedia()]) : Promise.resolve();
  chain.then(function() {
@@ -4738,6 +5096,7 @@
  });
  data.cards.forEach(function(c) {
  if (!c.id) c.id = generateId('card');
+ ensureFsrsParams(c);
  if (c.tag && c.tag !== UNTAGGED_LABEL && state.tags.indexOf(c.tag) < 0) {
  state.tags.push(c.tag);
  }
@@ -4748,12 +5107,24 @@
  });
  return Promise.all(promises);
  }).then(function() {
- return dbSetSetting('tags', state.tags);
+ return Promise.all([
+ dbSetSetting('tags', state.tags),
+ dbSetSetting('desiredRetention', state.desiredRetention)
+ ]);
  }).then(function() {
+ syncDesiredRetentionUI();
  populateTagSelects();
  renderAllViews();
  showToast('復元が完了しました（全' + state.cards.length + '件）');
  });
+ }
+
+ function syncDesiredRetentionUI() {
+ var slider = document.getElementById('desiredRetentionSlider');
+ var badge = document.getElementById('desiredRetentionValue');
+ var pct = Math.round(getDesiredRetention() * 100);
+ if (slider) slider.value = String(pct);
+ if (badge) badge.textContent = pct + '%';
  }
 
  function applyTheme(theme) {
@@ -5108,13 +5479,25 @@
  var target = state.cards.find(function(c) { return c.id === cardId; });
  dbDeleteCard(cardId).then(function() {
  state.cards = state.cards.filter(function(c) { return c.id !== cardId; });
- if (target && target.occlusion && target.occlusion.imgId) {
- var mid = target.occlusion.imgId;
- var stillUsed = state.cards.some(function(c) { return c.occlusion && c.occlusion.imgId === mid; });
- if (!stillUsed) {
+ if (target) {
+ var candidateMids = [];
+ if (target.occlusion && target.occlusion.imgId) candidateMids.push(target.occlusion.imgId);
+ (target.frontImages || []).forEach(function(im) { if (isMediaId(im)) candidateMids.push(im); });
+ (target.backImages || []).forEach(function(im) { if (isMediaId(im)) candidateMids.push(im); });
+ var delPromises = [];
+ candidateMids.forEach(function(mid) {
+ var stillUsed = state.cards.some(function(c) {
+ if (c.occlusion && c.occlusion.imgId === mid) return true;
+ if (Array.isArray(c.frontImages) && c.frontImages.indexOf(mid) >= 0) return true;
+ if (Array.isArray(c.backImages) && c.backImages.indexOf(mid) >= 0) return true;
+ return false;
+ });
+ if (!stillUsed && state.media[mid]) {
  delete state.media[mid];
- return dbDeleteMedia(mid);
+ delPromises.push(dbDeleteMedia(mid));
  }
+ });
+ if (delPromises.length > 0) return Promise.all(delPromises);
  }
  }).then(function() {
  closeEditModal();
@@ -5126,6 +5509,24 @@
  ]
  );
  });
+
+ var drSlider = document.getElementById('desiredRetentionSlider');
+ if (drSlider) {
+ drSlider.addEventListener('input', function() {
+ var pct = clampVal(Number(drSlider.value || 90), 80, 95);
+ state.desiredRetention = Math.round(pct) / 100;
+ syncDesiredRetentionUI();
+ });
+ drSlider.addEventListener('change', function() {
+ var pct = clampVal(Number(drSlider.value || 90), 80, 95);
+ state.desiredRetention = Math.round(pct) / 100;
+ syncDesiredRetentionUI();
+ dbSetSetting('desiredRetention', state.desiredRetention).then(function() {
+ renderAllViews();
+ showToast('目標記憶保持率を ' + pct + '% に設定しました');
+ });
+ });
+ }
 
  document.getElementById('exportBackupBtn').addEventListener('click', exportBackupFile);
  document.getElementById('importBackupInput').addEventListener('change', function(e) {
@@ -5223,10 +5624,14 @@
  dbGetSetting('theme', ''),
  dbGetSetting('dueOrderMode', 'shuffle'),
  dbGetSetting('regInitialTiming', 'today'),
- dbGetAllMedia()
+ dbGetAllMedia(),
+ dbGetSetting('desiredRetention', 0.90)
  ]).then(function(results) {
  state.cards = Array.isArray(results[0]) ? results[0] : [];
+ state.cards.forEach(function(c) { ensureFsrsParams(c); });
  state.media = (results[5] && typeof results[5] === 'object') ? results[5] : {};
+ state.desiredRetention = clampVal(Number(results[6] || 0.90), 0.80, 0.95);
+ syncDesiredRetentionUI();
  if (Array.isArray(results[1])) {
  state.tags = results[1].filter(function(t) { return t && t !== UNTAGGED_LABEL; });
  } else {
